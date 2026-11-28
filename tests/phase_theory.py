@@ -866,7 +866,8 @@ chk("server: /build_and_run_graph mode=theory (simulation) runs the swarm", t14)
 def t15():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     assert 'data-mode="theory">∑ Theory Synthesis</button>' in html
-    assert "Brainstorming Mode</button>" not in html
+    assert 'data-mode="brainstorm">🧠 Brainstorming Mode</button>' in html
+    assert 'id="brainstorm-mode"' in html
     for el_id in (
         "theory-mode",
         "theory_domain",

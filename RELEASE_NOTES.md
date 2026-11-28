@@ -1,4 +1,11 @@
-# Release Notes — unreleased
+# Release Notes — `0.5.0`
+
+**Tagline:** "Active evolution: alternate universes bred in the lattice" · "Code and people beside the policy" · "Brainstorming mode restored"
+
+### Brainstorming mode restored
+* The single-QNN **Brainstorming Mode** is back as its own web tab beside Theory Synthesis, RSI and App Slot Machine (the `a29f7f4` Theory Synthesis commit had replaced its frontend; the backend `mode == 'brainstorm'`, `run_qnn_background` and `deepthink.qnn` were unchanged)
+* Restores the pre-`a29f7f4` behaviour: epochs, Simulation (Mock LLM) toggle, Auto/Manual QNN topology (layers × width), memory calculator, PDF/code/repository attachments and the diffusion vortex, with its own NodeChat and `bs_`-prefixed ids so it does not collide with the other modes
+* `run_qnn`, `deepthink qnn`, the `/qnn` skill and API mode `brainstorm` are unchanged
 
 ### RSI: active evolution (alternate universes)
 * New toggle (`params["evolve"]`, `deepthink rsi --evolve`, *Active evolution* in the RSI tab) and graph node `evolve` between `stock` and `lora` (`deepthink/nomosloop/evolution.py`)
