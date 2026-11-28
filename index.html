@@ -61,6 +61,7 @@
     <div class="container">
         <div class="mode-tabs">
             <button class="mode-tab active" data-mode="app_slot_machine">🎰 App Slot Machine Mode</button>
+            <button class="mode-tab" data-mode="brainstorm">🧠 Brainstorming Mode</button>
             <button class="mode-tab" data-mode="theory">∑ Theory Synthesis</button>
             <button class="mode-tab" data-mode="distillation">⚗️ Knowledge Distillation</button>
             <button class="mode-tab" data-mode="rsi">♾️ RSI Loop</button>
@@ -519,6 +520,89 @@
 
 
 
+    <!-- Brainstorming Mode Container (single QNN, recovered) -->
+    <div class="container brainstorm-container hidden" id="brainstorm-mode">
+        <div class="section">
+            <div class="app-control-row">
+                <div class="app-control-group">
+                    <label for="bs_epochs">Epochs</label>
+                    <input type="number" id="bs_epochs" class="app-input--compact app-input--narrow" value="2" min="1" max="10">
+                </div>
+                <div class="app-control-group">
+                    <input type="checkbox" id="bs_debug_mode">
+                    <label for="bs_debug_mode">🚀 Simulation Mode (Mock LLM — No Cost)</label>
+                </div>
+            </div>
+
+            <div class="app-subpanel">
+                <div class="app-subpanel__title">QNN Topology Mode</div>
+                <div class="app-radio-group">
+                    <label class="app-radio-label">
+                        <input type="radio" name="bs_qnn_size_mode" value="auto" checked id="bs_qnn_auto">
+                        <span>Auto (recommended small 2–5 layers/width)</span>
+                    </label>
+                    <label class="app-radio-label app-radio-label--warn">
+                        <input type="radio" name="bs_qnn_size_mode" value="manual" id="bs_qnn_manual">
+                        <span>Manual / Massive</span>
+                    </label>
+                </div>
+                <div id="bs-manual-qnn-controls" class="app-divider hidden" style="gap: 0.75rem; align-items: center; flex-wrap: wrap;">
+                    <label class="app-hint">Layers (depth):
+                        <input type="number" id="bs_manual_layers" class="app-input--compact app-input--medium" value="3" min="1" step="1">
+                    </label>
+                    <label class="app-hint">Width (agents per layer):
+                        <input type="number" id="bs_manual_width" class="app-input--compact app-input--medium" value="3" min="1" step="1">
+                    </label>
+                    <span class="app-hint app-hint--danger">⚠️ Each extra layer×width×epoch is more LLM calls. Start 2×2×1 or 3×3×2. Auto mode caps at 24 agents.</span>
+                    <span class="app-hint" id="bs-qnn-cost-estimate">Est. LLM calls: —</span>
+                </div>
+            </div>
+
+            <div class="mem-calc-panel" id="bs-mem-calc"
+                data-watch="bs_manual_layers,bs_manual_width,bs_epochs,bs-ram-gb">
+                <div class="app-hint" style="margin-bottom: 0.5rem;">
+                    Laptop RAM:
+                    <input type="number" id="bs-ram-gb" class="mem-calc-ram-input" value="8" min="1" max="256" step="1"> GB
+                </div>
+            </div>
+
+            <div id="bs-attachments-section" class="app-attachments">
+                <div class="app-attachments__row">
+                    <label for="bs-pdf-file-input" class="app-file-label">📄 Attach PDFs</label>
+                    <input type="file" id="bs-pdf-file-input" accept=".pdf" multiple style="display: none;">
+                    <label for="bs-code-file-input" class="app-file-label">💻 Attach Code</label>
+                    <input type="file" id="bs-code-file-input"
+                        accept=".py,.js,.ts,.jsx,.tsx,.java,.c,.cpp,.h,.hpp,.go,.rs,.rb,.php,.sh,.bash,.sql,.html,.css,.json,.yaml,.yml,.toml,.md,.txt,.xml,.vue,.svelte,.kt,.swift,.r,.scala,.lua,.pl,.zig,.cs,.m,.mm,.ipynb"
+                        multiple style="display: none;">
+                    <label for="bs-repo-folder-input" class="app-file-label">📁 Attach Repository</label>
+                    <input type="file" id="bs-repo-folder-input" webkitdirectory directory multiple style="display: none;">
+                    <span id="bs-attachment-upload-status" class="app-status"></span>
+                    <button type="button" id="bs-clear-attachments-btn" class="app-btn--ghost hidden">Clear All</button>
+                </div>
+                <div id="bs-attached-files-list" class="hidden" style="margin-top: 0.75rem;">
+                    <div class="app-hint" style="margin-bottom: 0.4rem;">Attached Files</div>
+                    <div id="bs-files-list" style="display: flex; flex-wrap: wrap; gap: 0.5rem;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="mode-workspace">
+            <div class="section mode-vortex-section">
+                <div class="mode-vortex-panel-shell" id="brainstorm-vortex-panel">
+                    <div class="mode-vortex-idle">
+                        <span class="mode-vortex-idle__glyph">◎</span>
+                        <span class="mode-vortex-idle__title">Diffusion Vortex</span>
+                        <span class="mode-vortex-idle__hint">Spins when a brainstorm run starts</span>
+                    </div>
+                </div>
+            </div>
+            <div class="section section--chat-mount mode-chat-section">
+                <div id="bs-node-chat-container" style="height: 550px;"></div>
+            </div>
+        </div>
+    </div>
+
+
         <!-- App Slot Machine Mode Container (same frontend shell as Brainstorming) -->
     <div class="container app-slot-machine-container hidden" id="app-slot-machine-mode">
         <div class="section">
@@ -674,6 +758,8 @@
             graphRunActive = true;
             if (mode === 'app_slot_machine') {
                 VortexAnimation.play({ container: 'qdad-vortex-panel', label: 'Synthesizing' });
+            } else if (mode === 'brainstorm') {
+                VortexAnimation.play({ container: 'brainstorm-vortex-panel', label: 'Brainstorming' });
             }
         }
 
@@ -866,6 +952,7 @@
 
                 // Re-fetch elements to be safe
                 const bs = document.getElementById('theory-mode');
+                const bsm = document.getElementById('brainstorm-mode');
                 const slot = document.getElementById('app-slot-machine-mode');
                 const distil = document.getElementById('distillation-mode');
                 const rsi = document.getElementById('rsi-mode');
@@ -873,7 +960,7 @@
                 const mode = tab.dataset.mode;
 
                 // Update Containers
-                [bs, slot, distil, rsi].forEach(c => {
+                [bs, bsm, slot, distil, rsi].forEach(c => {
                     if (c) {
                         c.classList.add('hidden');
                         c.classList.remove('active');
@@ -884,6 +971,11 @@
                     if (bs) {
                         bs.classList.remove('hidden');
                         bs.classList.add('active');
+                    }
+                } else if (mode === 'brainstorm') {
+                    if (bsm) {
+                        bsm.classList.remove('hidden');
+                        bsm.classList.add('active');
                     }
                 } else if (mode === 'app_slot_machine') {
                     if (slot) {
@@ -906,7 +998,7 @@
                 const globalLogComp = document.getElementById('log-wrapper');
                 const globalGraphComp = document.getElementById('graph-wrapper');
 
-                if (mode === 'theory' || mode === 'app_slot_machine') {
+                if (mode === 'theory' || mode === 'brainstorm' || mode === 'app_slot_machine') {
                     if (globalPerplexity) globalPerplexity.classList.remove('hidden');
                     if (globalLogComp) globalLogComp.classList.remove('hidden');
                     if (globalGraphComp) globalGraphComp.classList.remove('hidden');
@@ -1173,7 +1265,14 @@
         let qdadRepositories = [];
         let qdadDocumentContext = '';
         let qdadChatHistory = [];
+        // Brainstorm (single QNN) state — separate from Theory Synthesis
+        let bsChatHistory = [];
+        let bsDocumentContext = '';
+        let bsDocuments = [];
+        let bsCodeFiles = [];
+        let bsRepositories = [];
         let nodeChatInstance = null;  // Theory Synthesis NodeChat
+        let bsChatInstance = null;  // Brainstorm (single QNN) NodeChat
         let qdadChatInstance = null;  // App Slot Machine NodeChat
 
         function formatRepoContext(repo) {
@@ -1191,6 +1290,16 @@
             brainstormDocumentContext = [...pdfParts, ...codeParts, ...repoParts].join('\n\n---\n\n');
             // Attachments add a brief call: refresh the Theory Synthesis cost line.
             document.getElementById('theory_swarm_size')?.dispatchEvent(new Event('input'));
+        }
+
+        function rebuildBsContext() {
+            const pdfParts = bsDocuments.map(d => `[Document: ${d.filename}]\n${d.text}`);
+            const codeParts = bsCodeFiles.map(f =>
+                `[Code File: ${f.filename}]\n\`\`\`${f.extension || ''}\n${f.text}\n\`\`\``
+            );
+            const repoParts = bsRepositories.map(formatRepoContext);
+            bsDocumentContext = [...pdfParts, ...codeParts, ...repoParts].join('\n\n---\n\n');
+            document.getElementById('bs_epochs')?.dispatchEvent(new Event('input'));
         }
 
         function rebuildQdadContext() {
@@ -1593,10 +1702,11 @@
                 tab.classList.add('active');
                 const mode = tab.dataset.mode;
                 const bs = document.getElementById('theory-mode');
+                const bsm = document.getElementById('brainstorm-mode');
                 const slot = document.getElementById('app-slot-machine-mode');
                 const distil = document.getElementById('distillation-mode');
 
-                [bs, slot, distil].forEach(c => {
+                [bs, bsm, slot, distil].forEach(c => {
                     if (c) {
                         c.classList.add('hidden');
                         c.classList.remove('active');
@@ -1605,6 +1715,8 @@
 
                 if (mode === 'theory') {
                     if (bs) { bs.classList.remove('hidden'); bs.classList.add('active'); }
+                } else if (mode === 'brainstorm') {
+                    if (bsm) { bsm.classList.remove('hidden'); bsm.classList.add('active'); }
                 } else if (mode === 'app_slot_machine') {
                     if (slot) { slot.classList.remove('hidden'); slot.classList.add('active'); }
                 } else if (mode === 'distillation') {
@@ -1858,9 +1970,237 @@
                     autoRange: { minW: 2, maxW: 5, minH: 2 * swarm, maxH: 4 * swarm },
                 };
             });
-
             downloadLogButton.addEventListener('click', downloadLog);
 
+        // ---- Brainstorm (single QNN) mode ----
+        function readBsParams() {
+            const qnnMode = document.querySelector('input[name="bs_qnn_size_mode"]:checked')?.value || 'auto';
+            return {
+                vector_word_size: 2,
+                prompt_alignment: 1.0,
+                density: 1.0,
+                learning_rate: 0.1,
+                num_epochs: parseInt(document.getElementById('bs_epochs')?.value, 10) || 2,
+                qnn_mode: qnnMode,
+                manual_layers: parseInt(document.getElementById('bs_manual_layers')?.value, 10) || 5,
+                manual_width: parseInt(document.getElementById('bs_manual_width')?.value, 10) || 5,
+            };
+        }
+
+        if (document.getElementById('bs-node-chat-container')) {
+            bsChatInstance = NodeChat.init('bs-node-chat-container', {
+                title: 'Brainstorm',
+                subtitle: 'QNN expert panel — layered epochs, Mirror Descent, solution-space map',
+                placeholder: 'What would you like the QNN to explore?',
+                onSend: async (message, chat) => {
+                    const provider = localStorage.getItem('llm_provider') || 'openrouter';
+                    const openrouterApiKey = localStorage.getItem('openrouter_api_key');
+                    const openrouterModel = localStorage.getItem('openrouter_model') || 'nvidia/nemotron-3-ultra-550b-a55b:free';
+                    const llamacppUrl = localStorage.getItem('llamacpp_url') || 'http://localhost:8080/v1';
+                    const llamacppApiKey = 'no-key-required';
+                    const llamacppEmbeddingUrl = localStorage.getItem('llamacpp_embedding_url') || 'http://localhost:8080/v1';
+                    const synthesisModel = localStorage.getItem('synthesis_model') || '';
+                    const agentModels = localStorage.getItem('agent_models') || '';
+                    const llamacppModel = localStorage.getItem('llamacpp_model') || 'llama-3.2-1b-instruct';
+
+                    const bsDebugMode = !!document.getElementById('bs_debug_mode')?.checked;
+                    if (!bsDebugMode && provider === 'openrouter' && !openrouterApiKey) {
+                        alert('Please save your OpenRouter API key in the settings panel first.\n\nOr enable Simulation Mode (Mock LLM) to run without a key.');
+                        chat.finishStreaming();
+                        return;
+                    }
+
+                    bsChatHistory = chat.getChatHistory();
+
+                    logContainer.innerHTML = '';
+                    fullLogContent = '';
+                    graphContainer.parentElement.style.display = 'none';
+
+                    addLogMessage(`<strong>User:</strong> ${message}`, { isHTML: true, color: APP_COLORS.user });
+
+                    const params = Object.assign({
+                        prompt: message,
+                        provider: provider,
+                        api_key: openrouterApiKey,
+                        openrouter_model: openrouterModel,
+                        llamacpp_url: llamacppUrl,
+                        llamacpp_api_key: llamacppApiKey,
+                        llamacpp_embedding_url: llamacppEmbeddingUrl,
+                        llamacpp_model: llamacppModel,
+                        synthesis_model: synthesisModel,
+                        agent_models: agentModels,
+                        coder_debug_mode: bsDebugMode ? 'true' : 'false',
+                    }, readBsParams());
+
+                    try {
+                        await runGraph({
+                            params: params,
+                            mode: 'brainstorm',
+                            chat_history: bsChatHistory,
+                            document_context: bsDocumentContext
+                        }, '/build_and_run_graph', false);
+                    } catch (error) {
+                        addLogMessage(`Error initiating brainstorming: ${error.message}`, { color: 'red' });
+                        chat.removeThinking();
+                        chat.finishStreaming();
+                    }
+                },
+                onAttachCode: async (files) => {
+                    const st = document.getElementById('bs-attachment-upload-status');
+                    if (st) st.textContent = 'Uploading code files...';
+                    const newFiles = await uploadAttachments(files, '/upload_code_files', 'files');
+                    let addedCount = 0;
+                    newFiles.forEach(file => {
+                        if (!bsCodeFiles.some(existing => existing.filename === file.filename)) {
+                            bsCodeFiles.push({ ...file, type: 'code' });
+                            addedCount++;
+                        }
+                    });
+                    rebuildBsContext();
+                    updateBsAttachmentUI(addedCount);
+                },
+                onAttachRepository: async (files) => {
+                    const st = document.getElementById('bs-attachment-upload-status');
+                    if (st) st.textContent = `Uploading repository (${files.length} files scanned)...`;
+                    const result = await uploadRepository(files);
+                    const repoAttachment = buildRepoAttachment(result);
+                    const alreadyAttached = bsRepositories.some(
+                        existing => existing.repo_name === repoAttachment.repo_name
+                    );
+                    if (!alreadyAttached) {
+                        bsRepositories.push(repoAttachment);
+                        rebuildBsContext();
+                        updateBsAttachmentUI(
+                            1,
+                            `✓ Loaded repository "${repoAttachment.repo_name}" (${repoAttachment.file_count} files, ${repoAttachment.char_count} chars)`
+                        );
+                    } else {
+                        updateBsAttachmentUI(0, `⚠ Repository "${repoAttachment.repo_name}" is already attached.`);
+                    }
+                },
+                onClear: () => {
+                    bsChatHistory = [];
+                }
+            });
+
+            const bsAutoRadio = document.getElementById('bs_qnn_auto');
+            const bsManualRadio = document.getElementById('bs_qnn_manual');
+            const bsManualControls = document.getElementById('bs-manual-qnn-controls');
+            if (bsAutoRadio && bsManualRadio && bsManualControls) {
+                const bsUpdateVisibility = () => {
+                    toggleHidden(bsManualControls, bsManualRadio.checked);
+                    bsManualControls.style.display = bsManualRadio.checked ? 'flex' : 'none';
+                };
+                bsAutoRadio.addEventListener('change', bsUpdateVisibility);
+                bsManualRadio.addEventListener('change', bsUpdateVisibility);
+                bsUpdateVisibility();
+            }
+
+            const bsMemCalc = QnnMemoryCalculator.init('bs-mem-calc', () => {
+                const qnnMode = document.querySelector('input[name="bs_qnn_size_mode"]:checked')?.value || 'auto';
+                const epochs = parseInt(document.getElementById('bs_epochs')?.value, 10) || 2;
+                const ramGb = parseFloat(document.getElementById('bs-ram-gb')?.value) || 8;
+                const isLocal = (document.getElementById('llm-provider')?.value || 'openrouter') === 'llamacpp';
+                if (qnnMode === 'manual') {
+                    return {
+                        width: parseInt(document.getElementById('bs_manual_width')?.value, 10) || 1,
+                        height: parseInt(document.getElementById('bs_manual_layers')?.value, 10) || 1,
+                        epochs,
+                        mode: 'brainstorm',
+                        ramGb,
+                        isLocalModel: isLocal,
+                        widthLabel: 'Width',
+                        heightLabel: 'Layers',
+                    };
+                }
+                return {
+                    epochs,
+                    mode: 'brainstorm',
+                    ramGb,
+                    isLocalModel: isLocal,
+                    autoRange: { minW: 2, maxW: 5, minH: 2, maxH: 4 },
+                };
+            });
+        }
+
+        function updateBsAttachmentUI(addedCount, statusMessage) {
+            const status = document.getElementById('bs-attachment-upload-status');
+            const list = document.getElementById('bs-attached-files-list');
+            const clearBtn = document.getElementById('bs-clear-attachments-btn');
+            const filesList = document.getElementById('bs-files-list');
+            const allItems = [...bsDocuments, ...bsCodeFiles, ...bsRepositories];
+            const totalChars = allItems.reduce((s, i) => s + (i.char_count || 0), 0);
+            if (statusMessage) {
+                if (status) status.textContent = statusMessage;
+                setAppStatus(status, 'success');
+            } else if (addedCount > 0) {
+                if (status) status.textContent = `✓ Added ${addedCount} new file(s). Total: ${allItems.length} (${totalChars} chars)`;
+                setAppStatus(status, 'success');
+            } else {
+                if (status) status.textContent = `Files already attached. Total: ${allItems.length}`;
+                setAppStatus(status, 'warn');
+            }
+            if (filesList) {
+                filesList.innerHTML = allItems.map(i => `<span class="app-file-chip">${i.filename}</span>`).join('');
+            }
+            toggleHidden(list, allItems.length > 0);
+            toggleHidden(clearBtn, allItems.length > 0);
+        }
+
+        const bsPdfInput = document.getElementById('bs-pdf-file-input');
+        const bsCodeInput = document.getElementById('bs-code-file-input');
+        const bsRepoInput = document.getElementById('bs-repo-folder-input');
+        const bsClearBtn = document.getElementById('bs-clear-attachments-btn');
+        if (bsPdfInput) bsPdfInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            const newFiles = await uploadAttachments(files, '/upload_documents', 'documents');
+            let added = 0;
+            newFiles.forEach(f => {
+                if (!bsDocuments.some(x => x.filename === f.filename)) { bsDocuments.push({ ...f, type: 'pdf' }); added++; }
+            });
+            rebuildBsContext();
+            updateBsAttachmentUI(added);
+            bsPdfInput.value = '';
+        });
+        if (bsCodeInput) bsCodeInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            const newFiles = await uploadAttachments(files, '/upload_code_files', 'files');
+            let added = 0;
+            newFiles.forEach(f => {
+                if (!bsCodeFiles.some(x => x.filename === f.filename)) { bsCodeFiles.push({ ...f, type: 'code' }); added++; }
+            });
+            rebuildBsContext();
+            updateBsAttachmentUI(added);
+            bsCodeInput.value = '';
+        });
+        if (bsRepoInput) bsRepoInput.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (!files.length) return;
+            const result = await uploadRepository(files);
+            const repoAttachment = buildRepoAttachment(result);
+            if (!bsRepositories.some(x => x.repo_name === repoAttachment.repo_name)) {
+                bsRepositories.push(repoAttachment);
+                rebuildBsContext();
+                updateBsAttachmentUI(1, `✓ Loaded repository "${repoAttachment.repo_name}"`);
+            } else {
+                updateBsAttachmentUI(0, `⚠ Repository "${repoAttachment.repo_name}" is already attached.`);
+            }
+            bsRepoInput.value = '';
+        });
+        if (bsClearBtn) bsClearBtn.addEventListener('click', () => {
+            bsDocuments = []; bsCodeFiles = []; bsRepositories = [];
+            bsDocumentContext = '';
+            rebuildBsContext();
+            updateBsAttachmentUI(0);
+            const list = document.getElementById('bs-attached-files-list');
+            const clear = document.getElementById('bs-clear-attachments-btn');
+            toggleHidden(list, false); toggleHidden(clear, false);
+            const st = document.getElementById('bs-attachment-upload-status');
+            if (st) st.textContent = '';
+            setAppStatus(st, null);
+        });
 
 
 
@@ -2055,7 +2395,7 @@
         async function runGraph(payload, endpointUrl, clearLogs = true) {
             // Vortex for Slot Machine, swarm panel for Theory Synthesis — both run until endGraphRun()
             const mode = (payload && payload.mode) || (payload && payload.params && payload.params.mode) || '';
-            if (mode === 'app_slot_machine') {
+            if (mode === 'app_slot_machine' || mode === 'brainstorm') {
                 startVortexForMode(mode);
             } else if (mode === 'theory') {
                 startSwarmForMode(mode);
@@ -2444,7 +2784,29 @@
                         if (exportQnnButton) exportQnnButton.classList.remove('hidden');
                         addLogMessage(`<strong>✅ QDAD synthesis complete.</strong>`, { isHTML: true, color: 'lime' });
                         endGraphRun('final-answer-qdad');
-                    } else if (answer.mode === 'theory' || answer.mode === 'brainstorm' || nodeChatInstance) {
+                    } else if (answer.mode === 'brainstorm' || (bsChatInstance && !['theory'].includes(answer.mode) && document.getElementById('brainstorm-mode')?.classList.contains('active'))) {
+                        let displayText = '';
+                        if (typeof answer === 'object' && answer !== null) {
+                            if (answer.proposed_solution) displayText = answer.proposed_solution;
+                            else displayText = JSON.stringify(answer, null, 2);
+                        } else {
+                            displayText = String(answer);
+                        }
+                        const finalHeader = isIntermediateEpochMap ? '🧭 **Epoch Map**\n\n' : '🧠 **Synthesis**\n\n';
+                        displayText = finalHeader + displayText;
+                        if (bsChatInstance) {
+                            bsChatInstance.appendAIMessage(displayText);
+                            bsChatHistory = bsChatInstance.getChatHistory();
+                            if (!isIntermediateEpochMap) {
+                                bsChatInstance.finishStreaming();
+                            }
+                        } else {
+                            addLogMessage(displayText, { isHTML: true });
+                        }
+                        if (!isIntermediateEpochMap) {
+                            endGraphRun('final-answer-brainstorm');
+                        }
+                    } else if (answer.mode === 'theory' || nodeChatInstance) {
                         let displayText = '';
                         if (typeof answer === 'object' && answer !== null) {
                             if (answer.proposed_solution) displayText = answer.proposed_solution;
