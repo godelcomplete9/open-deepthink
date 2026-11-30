@@ -355,7 +355,7 @@ const RsiMode = (() => {
             llamacpp_model: val('llamacpp-model'),
             api_key: val('openrouter-api-key'),
             mapper_model: val('rsi-mapper-model'),
-            mapper_arc_agi2: val('rsi-mapper-arc'),
+            mapper_api_key: val('rsi-mapper-key') || val('openrouter-api-key'),
             repos_dir: val('rsi-repos-dir'),
             social_dir: val('rsi-social-dir'),
             evolve: $('rsi-evolve-on') && $('rsi-evolve-on').checked ? {
@@ -438,9 +438,24 @@ const RsiMode = (() => {
             if (fill || $('rsi-title').value === 'policy') $('rsi-title').value = 'demo';
             const f = d.files || {};
             const n = k => (f[k] || []).length;
-            $('rsi-demo-files').textContent = `demo: ${n('policies_dir')} policy documents, ${n('repos_dir')} repository files, ${n('social_dir')} profiles (PDF, Word, Markdown, text, JSON)`;
+            const repos = new Set((f.repos_dir || []).map(p => p.split('/')[0])).size;
+            const box = $('rsi-demo-files');
+            if (fill) {
+                box.innerHTML = `<b>✓ Demo data loaded</b>: ${n('policies_dir')} policy documents, ${repos} repositories (${n('repos_dir')} files) and ${n('social_dir')} profile files, in PDF, Word, Markdown, text and JSON. The three directories below now point to it.`;
+                box.classList.add('rsi-demo-loaded');
+                ['rsi-policies-dir', 'rsi-repos-dir', 'rsi-social-dir'].forEach(id => {
+                    const el = $(id);
+                    el.classList.remove('rsi-flash');
+                    void el.offsetWidth;  // restart the highlight
+                    el.classList.add('rsi-flash');
+                });
+                setStatus('Demo data loaded. Click Start RSI Loop to run it.', 'success');
+            } else {
+                box.textContent = `Demo available: ${n('policies_dir')} policy documents, ${repos} repositories, ${n('social_dir')} profile files.`;
+            }
         } catch (e) {
-            $('rsi-demo-btn')?.classList.add('hidden');
+            $('rsi-demo-files').textContent = 'Could not load the demo from the server.';
+            setStatus('Could not load the demo from the server.', 'error');
         }
     }
 

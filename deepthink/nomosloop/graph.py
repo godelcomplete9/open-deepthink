@@ -243,10 +243,7 @@ def correspond_node(state: NomosState) -> dict[str, Any]:
                 for c in data.get("conflicts", []):
                     edges.append((ref, c, 3.141592653589793))
     res = world.sync(nodes, edges, mapped, mapper_name)
-    declared = cfg.get("mapper_arc_agi2")
     note = ""
-    if fresh and (declared is None or float(declared) <= 70):
-        note = " (mapper recommendation ARC-AGI-2 > 70 not declared)"
     n_surf = sum(1 for n in nodes if n.kind in surface.KINDS)
     surf = f" + {n_surf} code/social facts" if n_surf else ""
     return {

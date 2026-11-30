@@ -9,7 +9,7 @@ conventions of ``docs/NOMENCLATURE_COMPLEMENT.md`` (NX-1):
 * the 16 valid stacks and their four-letter labels;
 * the channel matrix ``R`` (schematic profile of Part I §4, scalable);
 * offer, flux, voltage, Leak split by cause (hostile ``op``, overdrive ``ov``,
-  sub-quantum ``q``), stability ``S``, the tick law with energy and
+  below the minimum stored arrival ``q``), stability ``S``, the tick law with energy and
   transduction (Apparatus §8, §10, §14);
 * variety rank, regime and the NX-1 agent name.
 
@@ -144,7 +144,7 @@ class Params:
     E0: float = 1.0  # gate half-energy
     c: float = 0.03  # energy-to-stock conversion (units: flux is O(1) at r_scale 0.1)
     zeta: float = 0.15  # damage leak does to capacity ζ
-    q: float = 0.02  # registration quantum q(g)
+    q: float = 0.02  # minimum stored arrival q(g); smaller arrivals are Leak
     theta: float = 0.35  # support threshold θ
     theta_k: float = 0.15  # online-writing threshold θ_K
     s_min: float = 0.5  # storing threshold S_min
