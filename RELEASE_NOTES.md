@@ -6,6 +6,8 @@
 * CLI: `--policies DIR`, `--repos DIR`, `--social DIR`, `--demo`. API: `policies_dir`, `repos_dir`, `social_dir`; `GET /rsi_demo`
 * Web UI: three directory fields and a **Load demo** button; the server reads only the demo and `RSI_DATA_ROOTS` (`RSI_REPO_ROOTS` still works)
 * Demo sample in `examples/demo/`, rebuilt by `scripts/build_rsi_demo.py`
+* LoRA-less test driver: the model that analyzes artifact space can be OpenRouter models (`--driver openrouter`, *OpenRouter (tests, LoRA-less)* in the GUI), rotated with pacing and rate-limit cooldowns; LoRA is refused with it
+* Mapper: its own OpenRouter token field; the ARC-AGI-2 score field is gone. Load demo confirms what it loaded; `q` is named *minimum stored arrival*
 
 **Tagline:** "Active evolution: alternate universes bred in the lattice" · "Code and people beside the policy" · "Brainstorming mode restored"
 

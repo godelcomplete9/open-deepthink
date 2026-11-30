@@ -292,7 +292,7 @@ Every input is a **directory** of documents in any format that contains text: PD
 | Repositories | `--repos DIR` | `repos_dir` | the folder that holds the repositories, one per sub-folder; findings keep the repository name (`hr-portal/server.js:7`) |
 | Social-engineering profiles | `--social DIR` | `social_dir` | role-level profiles, merged into one |
 
-**Demo.** [`examples/demo/`](./examples/demo/) holds a sample of all three, in mixed formats: four policy documents (PDF, Word, Markdown, text), a collection of three repositories, and support and finance roles as PDF, text and JSON, plus a file of individual profiles that is dropped. In the web UI, click **Load demo** in the RSI tab; from the CLI, run `deepthink rsi --demo --offline`. Rebuild it with `python scripts/build_rsi_demo.py`.
+**Demo.** [`examples/demo/`](./examples/demo/) holds a sample of all three, in mixed formats: four policy documents (PDF, Word, Markdown, text), a collection of three repositories, and support and finance roles as PDF, text and JSON, plus a file of individual profiles that is dropped. In the web UI, click **Load demo** in the RSI tab; from the CLI, run `deepthink rsi --demo`. The demo runs on one free OpenRouter model, [`baidu/ernie-5.5-flash-preview:free`](https://openrouter.ai/baidu/ernie-5.5-flash-preview:free), as both driver and mapper (LoRA-less), so it needs an OpenRouter token; tick Simulation Mode, or add `--offline`, to run it without models. Rebuild it with `python scripts/build_rsi_demo.py`.
 
 The web server reads only the demo and the folders listed in `RSI_DATA_ROOTS` (separated by `;` on Windows, `:` elsewhere).
 
@@ -396,6 +396,7 @@ All values are uncalibrated conventions, as the treatise says of its own ([OG6])
 ### Models
 
 - **Driver** (lattice, heals, control drafting) **must be local**: a llama.cpp server on a loopback or private host, or an in-process model. A remote driver is refused, and driver calls never leave the machine.
+- **Test driver (LoRA-less).** For tests, the driver can instead be OpenRouter models: choose *OpenRouter (tests, LoRA-less)* in the RSI tab, or `--driver openrouter [--driver-model a:free,b:free]` (`params["driver_mode"] = "remote-test"`). It needs an OpenRouter token, rotates the listed models (four free ones by default), paces requests and cools a model down after a rate limit. LoRA and weight programming are refused with it, since an adapter can only be clamped into a local driver. Policy text is sent to OpenRouter.
 - **Mapper** (table of correspondences) may be remote, via OpenRouter. If it is missing, the driver maps, and the run logs that the recommendation was not met.
 - **Editor** (optional, weight-space programming of the LoRA) may be remote, via OpenRouter: set `RSI_EDITOR_MODEL` or `--editor-model`, or fill *Editing model* in the LoRA panel.
 - **Offline** (Simulation Mode, `--offline`): the real engine with deterministic heuristics and no model calls.

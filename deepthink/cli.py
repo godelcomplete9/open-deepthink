@@ -362,6 +362,14 @@ def cmd_rsi(args: argparse.Namespace) -> int:
         args.social = args.social or demo["social_dir"]
         if args.title == "policy":
             args.title = "demo"
+        if not offline and args.driver is None:
+            # the demo runs on one free OpenRouter model, as driver and mapper
+            from deepthink.nomosloop.routing import DEMO_MODEL
+
+            args.driver = "openrouter"
+            args.driver_model = args.driver_model or DEMO_MODEL
+            args.mapper_model = args.mapper_model or DEMO_MODEL
+    args.driver = args.driver or "local"
     if not args.input:
         print("Give --policies DIR (or --demo).", file=sys.stderr)
         return 2
@@ -421,7 +429,33 @@ def cmd_rsi(args: argparse.Namespace) -> int:
     llm = None
     mapper = None
     editor = None
-    if not offline:
+    if not offline and args.driver == "openrouter":
+        from deepthink.nomosloop.routing import FREE_TEST_DRIVERS, RotatingRouterChat
+
+        key = args.api_key or os.environ.get("OPENROUTER_API_KEY", "")
+        if not key:
+            hint = " (or add --offline to run the demo without models)" if args.demo else ""
+            print(
+                f"--driver openrouter needs --api-key or OPENROUTER_API_KEY{hint}.", file=sys.stderr
+            )
+            return 2
+        if args.lora or args.lora_program:
+            print(
+                "--driver openrouter runs LoRA-less: drop --lora/--lora-program.", file=sys.stderr
+            )
+            return 2
+        models = [m for m in (args.driver_model or "").split(",") if m.strip()]
+        llm = RotatingRouterChat(models or list(FREE_TEST_DRIVERS), key)
+        params["driver_mode"] = "remote-test"
+        from langchain_openai import ChatOpenAI
+
+        mapper = ChatOpenAI(
+            model=args.mapper_model or cfg.rsi_mapper_model,
+            openai_api_key=key,
+            openai_api_base="https://openrouter.ai/api/v1",
+            temperature=0.2,
+        )
+    elif not offline:
         from deepthink.models import ChatLlamaCpp
 
         url = (
@@ -699,7 +733,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Local llama.cpp server for the driver (default: settings)",
     )
-    p_rsi.add_argument("--driver-model", default=None, help="Driver model name on the local server")
+    p_rsi.add_argument(
+        "--driver",
+        choices=("local", "openrouter"),
+        default=None,
+        help="local = llama.cpp (LoRA); openrouter = test driver on OpenRouter, LoRA-less "
+        "(default: local; with --demo, openrouter with ERNIE 5.5 Flash Preview, free)",
+    )
+    p_rsi.add_argument(
+        "--driver-model",
+        default=None,
+        help="Driver model on the local server; with --driver openrouter, comma-separated models to rotate",
+    )
     p_rsi.add_argument(
         "--mapper-model", default=None, help="OpenRouter mapper model (recommended ARC-AGI-2 > 70)"
     )
