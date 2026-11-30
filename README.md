@@ -282,6 +282,20 @@ The editor is opt-in and has its own tier. It never falls back to the local driv
 
 **8. Space and time.** A covered cell is a (clause, function) pair held by a stable, active agent. The benchmark reports cells covered, reasoning rounds per solve, findings, controls and ensemble Leak for each drive. Faster loops and shorter thinking both widen coverage per unit of time. Coverage means an agent stands for that function. It does not mean the function is secure.
 
+### Inputs: directories
+
+Every input is a **directory** of documents in any format that contains text: PDF, Word (`.docx`), Markdown, plain text, HTML, JSON, YAML… A single file also works.
+
+| Input | CLI | Web UI / API | What goes in it |
+|---|---|---|---|
+| Policies | `--policies DIR` | `policies_dir` | policies, runbooks and standards. Each document is parsed on its own; with several, clause ids carry the document's name (`access-logging§2`, `identity-verification§2`) |
+| Repositories | `--repos DIR` | `repos_dir` | the folder that holds the repositories, one per sub-folder; findings keep the repository name (`hr-portal/server.js:7`) |
+| Social-engineering profiles | `--social DIR` | `social_dir` | role-level profiles, merged into one |
+
+**Demo.** [`examples/demo/`](./examples/demo/) holds a sample of all three, in mixed formats: four policy documents (PDF, Word, Markdown, text), a collection of three repositories, and support and finance roles as PDF, text and JSON, plus a file of individual profiles that is dropped. In the web UI, click **Load demo** in the RSI tab; from the CLI, run `deepthink rsi --demo --offline`. Rebuild it with `python scripts/build_rsi_demo.py`.
+
+The web server reads only the demo and the folders listed in `RSI_DATA_ROOTS` (separated by `;` on Windows, `:` elsewhere).
+
 ### Beyond the policy: code and people
 
 A written rule can be contradicted by what actually runs, or by how people carry it out. Two optional inputs bring those artifacts into the loop. Each observation becomes a **fact**, and each fact is read against the policy clauses on the same topic:
@@ -294,13 +308,13 @@ A written rule can be contradicted by what actually runs, or by how people carry
 
 Every fact becomes an agent beside the policy's own (`AX:code/C…`, `AX:soc/S…`). A leaking fact agent heals into a finding that quotes the clause it breaks and the concrete remediation. A stocking one proposes that remediation as a new control, which the posture gate keeps or rolls back like any other. Fact agents have their own heal budget, so they never crowd out the policy's internal clashes. Every report also carries a deterministic **discrepancy register** of all facts.
 
-**Repository analysis** (`--repo DIR`, `params["repo_path"]`, [`repo.py`](./deepthink/nomosloop/repo.py)) reads code and configuration for: hard-coded credentials, private keys, TLS verification turned off, debug mode, inbound rules open to the internet, services on every interface, public storage, remote desktop switched on, SQL or shell commands built from strings, weak hashes, containers running as root, world-writable permissions, wildcard CORS, authentication or CSRF checks disabled, and logging turned off. Files are only read. Symbolic links, VCS and dependency folders, binaries and files over 400 KB are skipped, and secret values are redacted before they reach a fact, a prompt or the report.
+**Repository analysis** (`--repos DIR`, the folder that holds a collection of repositories, one per sub-folder; `params["repos_dir"]`, [`repo.py`](./deepthink/nomosloop/repo.py)) reads code and configuration for: hard-coded credentials, private keys, TLS verification turned off, debug mode, inbound rules open to the internet, services on every interface, public storage, remote desktop switched on, SQL or shell commands built from strings, weak hashes, containers running as root, world-writable permissions, wildcard CORS, authentication or CSRF checks disabled, and logging turned off. Files are only read. Symbolic links, VCS and dependency folders, binaries and files over 400 KB are skipped, and secret values are redacted before they reach a fact, a prompt or the report.
 
-**Social engineering** (`--social profile.json`, `params["social_profile"]`, [`social.py`](./deepthink/nomosloop/social.py)) reads a role-level profile: for each role, its contact channels, what it can do, how it verifies a requester, how many approvals it needs, whether it is publicly listed and whether it is trained. It finds account resets on weak verification (pretexting), payment or bank-detail changes without dual control (business e-mail compromise), no written rule against urgency or authority overrides, no channel to report a suspicious contact, exposed roles without training, publicly reachable privileged roles, and procedures that are never exercised. A policy that demands a callback while the help desk resets passwords on an employee number is reported as a contradiction between the rule and the routine.
+**Social engineering** (`--social DIR`, a folder of profiles as JSON, or text and PDF written as `Role:`, `Channels:`, `Can:`, `Verification:` and `Authorized by:` lines; `params["social_dir"]`, [`social.py`](./deepthink/nomosloop/social.py)) reads a role-level profile: for each role, its contact channels, what it can do, how it verifies a requester, how many approvals it needs, whether it is publicly listed and whether it is trained. It finds account resets on weak verification (pretexting), payment or bank-detail changes without dual control (business e-mail compromise), no written rule against urgency or authority overrides, no channel to report a suspicious contact, exposed roles without training, publicly reachable privileged roles, and procedures that are never exercised. A policy that demands a callback while the help desk resets passwords on an employee number is reported as a contradiction between the rule and the routine.
 
 The profile needs an `authorization` block naming who authorized the assessment and its scope. Only role-level fields are admitted: names, contact details, biographies, personality data (Big Five, MBTI), behavioural reports and lists of individuals are dropped before analysis and listed in the report as not admitted. The layer finds weak procedures; it does not profile people or write pretexts and lures. See [`examples/security_surface/`](./examples/security_surface/).
 
-Code and procedure facts are mapped with the offline lexicon (plus the species each detector assigns) unless you pass `surface_remote_mapping`, so repository content and role descriptions do not reach a remote mapper by default. In the web UI, a repository path is accepted only under the folders listed in `RSI_REPO_ROOTS` on the server; the CLI reads any local path you give it.
+Code and procedure facts are mapped with the offline lexicon (plus the species each detector assigns) unless you pass `surface_remote_mapping`, so repository content and role descriptions do not reach a remote mapper by default. In the web UI, directories are accepted only under the folders listed in `RSI_DATA_ROOTS` on the server (the bundled demo is always allowed); the CLI reads any local path you give it.
 
 ### Active evolution: alternate universes
 
@@ -350,8 +364,8 @@ Fitness weighs the two with `λ_AM`. The survivors breed the next generation, ea
 Universes are seeded and reproducible (`seed`, or one derived from the policy and the loop), make **no model calls**, and use the offline lexicon for new or rewritten clauses. With `trigger: calm`, branching happens only when no agent leaks, which is the equilibrium case. Every branch is logged as an NX-1 event (`branch(U1-2.3: η_a@§12) => breeds …`), and the best universes are added to the LoRA dataset as what-if traces.
 
 ```powershell
-deepthink rsi --input examples/security/institution_access_policy.txt --offline --iterations 2 --evolve --universes 8 --generations 2 --evolve-seed 1
-deepthink rsi --input examples/security/institution_access_policy.txt --offline --evolve --evolve-trigger calm --evolve-adopt gate
+deepthink rsi --policies examples/security/institution_access_policy.txt --offline --iterations 2 --evolve --universes 8 --generations 2 --evolve-seed 1
+deepthink rsi --policies examples/security/institution_access_policy.txt --offline --evolve --evolve-trigger calm --evolve-adopt gate
 ```
 
 In the web UI, tick **Active evolution** in the RSI tab. The universes appear in the **Universes** results tab, and `evolve` joins the loop ring. Mass shares, licensing thresholds and fitness weights are conventions of this engine; the treatise leaves them open ([OG6]).
@@ -388,7 +402,7 @@ All values are uncalibrated conventions, as the treatise says of its own ([OG6])
 
 ### Run it
 
-**Web UI:** the **♾️ RSI Loop** tab. Load an example policy, pick a drive, and watch the *Ouroboros Lattice*:
+**Web UI:** the **♾️ RSI Loop** tab. Give the server-side directories (or click **Load demo**), pick a drive, and watch the *Ouroboros Lattice*:
 
 - the loop as a ring with an ingest tail; an accent arc shows how far the current pass has gone;
 - the policy as an outer band, with red chords between contradictory clauses;
@@ -401,13 +415,12 @@ Findings, controls, the hardened policy, the correspondences, the LoRA history a
 **CLI:**
 
 ```bash
-deepthink rsi --input examples/security/institution_access_policy.txt --drive leak --iterations 3 --offline
-deepthink rsi --input examples/security/institution_access_policy.txt \
-              --repo examples/security_surface/repo \
-              --social examples/security_surface/social_profile.json --offline   # code + people
-deepthink rsi --input my_policy.md --drive stock --objective "protect finance data" \
+deepthink rsi --policies examples/security/institution_access_policy.txt --drive leak --iterations 3 --offline
+deepthink rsi --demo --offline                                  # the bundled demo: policies, repos, profiles
+deepthink rsi --policies policies/ --repos repos/ --social social/ --offline   # your own directories
+deepthink rsi --policies my_policies/ --drive stock --objective "protect finance data" \
               --driver-url http://localhost:8080/v1 --lora      # local driver, LoRA clamp
-deepthink rsi --input my_policy.md --driver-url http://localhost:8080/v1 --lora               --lora-program --editor-model <router-id> --lora-adapters 0,1   # weight-space programming
+deepthink rsi --policies my_policies/ --driver-url http://localhost:8080/v1 --lora               --lora-program --editor-model <router-id> --lora-adapters 0,1   # weight-space programming
 deepthink estimate rsi --iterations 3
 python -m deepthink.nomosloop.benchmark                         # every example × every drive
 ```
@@ -722,7 +735,7 @@ deepthink theory --prompt "Find all n such that 3 divides 2^n + 1." --domain oly
 deepthink theory --prompt "…" --debug        # Simulation Mode: mock LLM, no API key
 deepthink qnn  --prompt "Break this deadlock…" --verbose
 deepthink qdad --prompt "cozy night writing app" --n 3 --steps 2
-deepthink rsi  --input examples/security/institution_access_policy.txt --drive leak --offline
+deepthink rsi  --policies examples/security/institution_access_policy.txt --drive leak --offline
 deepthink qnn  --prompt "…" --debug          # mock LLM, no API key
 deepthink estimate theory --swarm 5 --rounds 2
 deepthink estimate qnn --layers 2 --width 2 --epochs 1

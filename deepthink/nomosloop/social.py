@@ -93,11 +93,18 @@ class SocialProfileError(ValueError):
 
 
 def load_profile(source: Any) -> dict[str, Any]:
-    """A dict, a JSON string, or a path to a .json file."""
+    """A dict, a JSON string, or a path to a directory or file of profiles (JSON, text, PDF)."""
     if isinstance(source, dict):
         return source
     if isinstance(source, str):
         s = source.strip()
+        if os.path.isdir(s) or (os.path.isfile(s) and not s.lower().endswith(".json")):
+            from .sources import load_profiles
+
+            try:
+                return load_profiles(s)[0]
+            except ValueError as e:
+                raise SocialProfileError(str(e)) from e
         if s.startswith("{"):
             data = json.loads(s)
         elif os.path.isfile(s):

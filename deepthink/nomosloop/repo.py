@@ -323,10 +323,12 @@ class ScanResult:
     truncated: bool = False
     facts: list[Fact] = field(default_factory=list)
     by_rule: dict[str, int] = field(default_factory=dict)
+    repos: dict[str, int] = field(default_factory=dict)
 
     def meta(self) -> dict[str, Any]:
         return {
             "root": self.root,
+            "repos": dict(self.repos),
             "files_scanned": self.files_scanned,
             "files_skipped": self.files_skipped,
             "truncated": self.truncated,
@@ -458,4 +460,31 @@ def scan_repository(
     return res
 
 
-__all__ = ["DETECTORS", "ScanResult", "scan_repository"]
+def scan_repositories(path: str, **kw: Any) -> ScanResult:
+    """Scan a folder that holds a collection of repositories (one per sub-folder).
+
+    Locations keep the repository's name as their first component
+    (``payments-api/app/settings.py:5``), and ``meta()["repos"]`` counts the
+    facts found in each repository.
+    """
+    res = scan_repository(path, **kw)
+    root = res.root if os.path.isdir(res.root) else os.path.dirname(res.root)
+    repos = (
+        sorted(
+            d
+            for d in os.listdir(root)
+            if os.path.isdir(os.path.join(root, d)) and d not in SKIP_DIRS and not d.startswith(".")
+        )
+        if os.path.isdir(root)
+        else []
+    )
+    counts = {r: 0 for r in repos}
+    for f in res.facts:
+        head = f.location.split("/", 1)[0]
+        if head in counts:
+            counts[head] += 1
+    res.repos = counts
+    return res
+
+
+__all__ = ["DETECTORS", "ScanResult", "scan_repositories", "scan_repository"]

@@ -138,11 +138,27 @@
         <div class="section">
             <h2 class="rsi-section-title">♾️ RSI Loop <small>recursive self-improvement for cybersecurity · Agent Mechanics over your security policy</small></h2>
             <form id="rsi-form">
-                <div class="rsi-examples" id="rsi-examples">
-                    <span class="app-hint">Load an example:</span>
+                <div class="app-subpanel">
+                    <div class="app-subpanel__title">Inputs: directories on the server</div>
+                    <p class="app-hint" style="margin-bottom: 0.5rem;">Each input is a folder of documents in any format that contains text: PDF, Word, Markdown, plain text, HTML, JSON… The server reads only the bundled demo and folders listed in <code>RSI_DATA_ROOTS</code>.</p>
+                    <div class="app-control-row" style="margin-bottom: 0.5rem;">
+                        <button type="button" id="rsi-demo-btn" class="app-btn--secondary" style="width: auto;">Load demo</button>
+                        <span id="rsi-demo-files" class="app-hint"></span>
+                    </div>
+                    <div class="rsi-field rsi-field--grow">
+                        <label for="rsi-policies-dir">Policies directory (policies, runbooks, standards)</label>
+                        <input type="text" id="rsi-policies-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/security/policies">
+                    </div>
+                    <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
+                        <label for="rsi-repos-dir">Repositories directory (the folder that holds the repositories; optional)</label>
+                        <input type="text" id="rsi-repos-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/repos">
+                    </div>
+                    <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
+                        <label for="rsi-social-dir">Social-engineering profiles directory (role level; optional)</label>
+                        <input type="text" id="rsi-social-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/security/social">
+                        <span class="app-hint">Profiles are JSON, or text and PDF written as <code>Role:</code>, <code>Channels:</code>, <code>Can:</code>, <code>Verification:</code> lines, with an <code>Authorized by:</code> line. Names, contact details, biographies and personality data (Big Five, MBTI) are dropped, not analysed.</span>
+                    </div>
                 </div>
-                <label for="rsi-text">Security policy, runbook or standard</label>
-                <textarea id="rsi-text" class="rsi-artifact-input" placeholder="Paste numbered clauses (§1, 1., 2.1) grouped under headers such as PRINCIPLES, ACCESS, CONTROLS, ASSETS…" required></textarea>
 
                 <div class="app-control-row">
                     <div class="rsi-field">
@@ -152,20 +168,6 @@
                     <div class="rsi-field rsi-field--grow">
                         <label for="rsi-objective">Security objective (guides findings and controls)</label>
                         <input type="text" id="rsi-objective" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. protect finance data from insider misuse">
-                    </div>
-                </div>
-
-                <div class="app-subpanel">
-                    <div class="app-subpanel__title">Beyond the policy: code and people</div>
-                    <p class="app-hint" style="margin-bottom: 0.5rem;">Facts from these artifacts are read against the policy: code that does what a clause forbids, or a procedure an impostor could exploit, becomes a finding. Both are optional.</p>
-                    <div class="rsi-field rsi-field--grow">
-                        <label for="rsi-repo-path">Repository path on the server (must be under <code>RSI_REPO_ROOTS</code>)</label>
-                        <input type="text" id="rsi-repo-path" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/repos/payments-api">
-                    </div>
-                    <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
-                        <label for="rsi-social">Social-engineering profile (JSON, role level, needs an <code>authorization</code> block)</label>
-                        <textarea id="rsi-social" class="rsi-artifact-input" style="min-height: 7rem;" placeholder='{"authorization": {"by": "CISO", "scope": "help desk"}, "roles": [{"role": "help desk", "channels": ["phone"], "can": ["reset passwords"], "verification": ["employee id"]}]}'></textarea>
-                        <span class="app-hint">Roles and procedures only. Names, contact details, biographies and personality data (Big Five, MBTI) are not admitted.</span>
                     </div>
                 </div>
 
@@ -316,8 +318,6 @@
                         <input type="checkbox" id="rsi-offline" checked>
                         <label for="rsi-offline" title="Runs the real engine with deterministic offline heuristics. No model calls.">🚀 Simulation Mode (offline engine, no model calls)</label>
                     </div>
-                    <label for="rsi-file-input" class="app-file-label">📄 Load policy file</label>
-                    <input type="file" id="rsi-file-input" accept=".txt,.md,.rst,.yaml,.yml,.json" style="display: none;">
                     <span id="rsi-status" class="app-status"></span>
                 </div>
                 <div class="app-action-row" style="margin-top: 1rem;">

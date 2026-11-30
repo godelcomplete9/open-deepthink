@@ -284,9 +284,32 @@ def subject(text: str, n: int = 3) -> str:
     return " ".join(list(dict.fromkeys(keep))[:n]) or "the institution"
 
 
+_DOC_SEP = re.compile(r"^=== DOCUMENT: (.+?) ===\s*$", re.M)
+
+
+def split_documents(text: str) -> list[tuple[str, str]]:
+    """(tag, text) per document joined by ``sources.load_policies``; one untagged part otherwise."""
+    marks = list(_DOC_SEP.finditer(text))
+    if not marks:
+        return [("", text)]
+    out = []
+    for i, m in enumerate(marks):
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        out.append((m.group(1).strip(), text[m.end() : end]))
+    return out
+
+
 def parse_policy(text: str, law_id: str) -> dict[str, Any] | None:
-    """Policy text -> scale lattice (None if fewer than two clauses)."""
-    clauses = parse_clauses(text)
+    """Policy text -> scale lattice (None if fewer than two clauses).
+
+    Several documents (joined by ``sources.load_policies``) are parsed one by
+    one, and each clause id carries its document's tag: ``access-policy§2``.
+    """
+    clauses = []
+    for tag, body in split_documents(text):
+        for c in parse_clauses(body):
+            c["num"] = f"{tag}§{c['num']}" if tag else f"§{c['num']}"
+            clauses.append(c)
     if len(clauses) < 2:
         return None
     by_level: dict[str, list[dict[str, Any]]] = {lv["level_id"]: [] for lv in LEVELS}
@@ -294,7 +317,7 @@ def parse_policy(text: str, law_id: str) -> dict[str, Any] | None:
         lid = _level_of(c["text"], c["section"])
         by_level[lid].append(
             {
-                "id": f"§{c['num']}",
+                "id": c["num"],
                 "name": " ".join(c["text"].split()[:6]),
                 "level": lid,
                 "pattern": subject(c["text"]),

@@ -297,6 +297,9 @@ const RsiMode = (() => {
         if (!box) return;
         const meta = result.surface || {};
         const head = [];
+        const pol = (result.sources || {}).policies;
+        if (pol) head.push(`Policies: ${(pol.files || []).length} documents (${esc((pol.files || []).slice(0, 6).join(', '))}).`);
+        if (meta.code && meta.code.repos && Object.keys(meta.code.repos).length) head.push(`Repositories: ${esc(Object.entries(meta.code.repos).map(([k, v]) => `${k} (${v})`).join(', '))}.`);
         if (meta.code) head.push(`Repository: ${Number(meta.code.files_scanned)} files scanned, ${Number(meta.code.facts)} code facts. Secrets are redacted; nothing was executed.`);
         if (meta.social) head.push(`Social engineering: ${Number(meta.social.roles)} roles, authorized by ${esc(meta.social.authorized_by)}${(meta.social.dropped || []).length ? ` · not admitted: ${esc(meta.social.dropped.slice(0, 8).join(', '))}` : ''}.`);
         if (!rows.length && !head.length) {
@@ -334,12 +337,11 @@ const RsiMode = (() => {
 
     async function start(e) {
         e.preventDefault();
-        const text = $('rsi-text').value;
-        if (!text.trim()) { setStatus('Paste a security policy first.', 'warn'); return; }
         const val = id => ($(id) ? $(id).value.trim() : '');
+        if (!val('rsi-policies-dir')) { setStatus('Choose a policies directory, or click Load demo.', 'warn'); return; }
         const num = (id, d) => { const v = parseFloat(val(id)); return Number.isFinite(v) ? v : d; };
         const payload = {
-            text,
+            policies_dir: val('rsi-policies-dir'),
             law_title: val('rsi-title') || 'policy',
             objective: val('rsi-objective'),
             drive,
@@ -354,8 +356,8 @@ const RsiMode = (() => {
             api_key: val('openrouter-api-key'),
             mapper_model: val('rsi-mapper-model'),
             mapper_arc_agi2: val('rsi-mapper-arc'),
-            repo_path: val('rsi-repo-path'),
-            social_profile: val('rsi-social'),
+            repos_dir: val('rsi-repos-dir'),
+            social_dir: val('rsi-social-dir'),
             evolve: $('rsi-evolve-on') && $('rsi-evolve-on').checked ? {
                 enabled: true,
                 universes: Math.round(num('rsi-evolve-universes', 6)),
@@ -425,27 +427,20 @@ const RsiMode = (() => {
     }
 
     // ── inputs ───────────────────────────────────────────────────────────
-    async function loadExamples() {
-        const box = $('rsi-examples');
-        if (!box) return;
+    async function loadDemo(fill = true) {
         try {
-            const data = await (await fetch('/rsi_examples')).json();
-            (data.examples || []).forEach((ex, i) => {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'rsi-chip';
-                b.textContent = ex.name.replace(/\.(txt|md)$/, '').replace(/_/g, ' ');
-                b.addEventListener('click', () => {
-                    $('rsi-text').value = ex.text;
-                    $('rsi-title').value = ex.name.replace(/\.(txt|md)$/, '');
-                });
-                box.appendChild(b);
-                if (ex.name.startsWith('institution') && !$('rsi-text').value) b.click();
-                if (i === (data.examples.length - 1) && !$('rsi-text').value) box.querySelector('.rsi-chip')?.click();
-            });
-            if (!(data.examples || []).length) box.classList.add('hidden');
+            const d = await (await fetch('/rsi_demo')).json();
+            if (!d.available) { $('rsi-demo-btn')?.classList.add('hidden'); return; }
+            const set = (id, v) => { if (fill || !$(id).value) $(id).value = v; };
+            set('rsi-policies-dir', d.policies_dir);
+            set('rsi-repos-dir', d.repos_dir);
+            set('rsi-social-dir', d.social_dir);
+            if (fill || $('rsi-title').value === 'policy') $('rsi-title').value = 'demo';
+            const f = d.files || {};
+            const n = k => (f[k] || []).length;
+            $('rsi-demo-files').textContent = `demo: ${n('policies_dir')} policy documents, ${n('repos_dir')} repository files, ${n('social_dir')} profiles (PDF, Word, Markdown, text, JSON)`;
         } catch (e) {
-            box.classList.add('hidden');
+            $('rsi-demo-btn')?.classList.add('hidden');
         }
     }
 
@@ -472,20 +467,9 @@ const RsiMode = (() => {
             show();
         }
         $('rsi-reset-sens')?.addEventListener('click', () => { touched = new Set(); setDrive(drive); $('rsi-s-r_scale').value = 0.1; showSlider('r_scale'); });
-        $('rsi-file-input').addEventListener('change', ev => {
-            const f = ev.target.files && ev.target.files[0];
-            if (!f) return;
-            const reader = new FileReader();
-            reader.onload = () => {
-                $('rsi-text').value = String(reader.result || '');
-                $('rsi-title').value = f.name.replace(/\.[^.]+$/, '');
-                setStatus(`Loaded ${f.name} (${(f.size / 1024).toFixed(1)} KB)`, 'success');
-            };
-            reader.readAsText(f);
-            ev.target.value = '';
-        });
+        $('rsi-demo-btn')?.addEventListener('click', () => loadDemo(true));
         setDrive('bal');
-        loadExamples();
+        loadDemo(false);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

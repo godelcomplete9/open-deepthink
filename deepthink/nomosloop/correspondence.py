@@ -266,7 +266,8 @@ def project_text(
 
 
 _PRECEDENCE = re.compile(
-    r"[,;]?\s*\b(?:except where|except as provided in|unless)\s+§[\w.·×]+(?:\s+applies)?", re.I
+    r"[,;]?\s*\b(?:except where|except as provided in|unless)\s+[\w.·×-]*§[\w.·×-]+(?:\s+applies)?",
+    re.I,
 )
 
 
