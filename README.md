@@ -239,7 +239,7 @@ It runs on **Agent Mechanics**, a formal theory of agents as conductors of eight
 
 The mapping is done by a **mapper** model. One scoring **above 70 on ARC-AGI-2** is recommended, since the mapping is an abstraction-transfer task. The score you declare is recorded with every row, not verified. Without a mapper, the local driver maps, and offline a lexicon does. Viable operations, one *add control* per under-covered function, become agents too. Each agent gets a name in the treatise's nomenclature, for example `A7=Res-Fi>Ti-stem-FdO/s=2/L=0.24/S=0.76/Lk=Fi:op0.31/…/op=add_control`. Agents that store each other's current cluster into **ensembles** with canonical names.
 
-**3. The agents tick.** The Agent Mechanics tick law runs on the lattice. An agent offers its stock through the channel matrix `R`, gated by its energy. Receivers store what fits and lose the rest as **Leak**. Leak is split by cause: hostile current (`op`), overdrive (`ov`) and sub-quantum arrivals (`q`). Total reserve is conserved except for intake and Leak, and the test suite checks this to 1e-6. Agents climb ranks (Seed → Res → Cyc → Attr) only through licensed operators paid for with energy.
+**3. The agents tick.** The Agent Mechanics tick law runs on the lattice. An agent offers its stock through the channel matrix `R`, gated by its energy. Receivers store what fits and lose the rest as **Leak**. Leak is split by cause: hostile current (`op`), overdrive (`ov`) and arrivals below the minimum `q`. Total reserve is conserved except for intake and Leak, and the test suite checks this to 1e-6. Agents climb ranks (Seed → Res → Cyc → Attr) only through licensed operators paid for with energy.
 
 **4. Three domains, joined by a gauge field.** The engine works in three domains at once:
 
@@ -386,7 +386,7 @@ In the web UI, tick **Active evolution** in the RSI tab. The universes appear in
 | `S_min` | storing threshold: below it an agent leaks |
 | `ζ` | damage Leak does to capacity |
 | `θ` | share of stored flux turned into energy |
-| `q` | registration quantum: smaller arrivals are lost |
+| `q` | minimum stored arrival: anything smaller is lost as Leak |
 | `r_scale`, `r_antisym` | channel strength and one-way conductivity |
 | `energy_intake` | compute budget per agent |
 | `η` | rewriting step, divided by `1 + side mass` |

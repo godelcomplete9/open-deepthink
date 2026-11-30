@@ -1942,7 +1942,11 @@ def _build_rsi_models(payload: dict):
         max_tokens=1024,
     )
     mapper = None
-    key = str(payload.get("api_key") or "")
+    key = str(
+        payload.get("mapper_api_key")
+        or payload.get("api_key")
+        or os.environ.get("OPENROUTER_API_KEY", "")
+    ).strip()
     if key:
         mapper = ChatOpenAI(
             model=str(payload.get("mapper_model") or get_settings().rsi_mapper_model),
@@ -1960,6 +1964,8 @@ def _rsi_dir(value, what: str = "Directory") -> str:
     path = str(value or "").strip()
     if not path:
         return ""
+    if not os.path.isabs(path):  # relative paths are read from the app's folder
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), path)
     roots = [DEMO_DIR] + [
         r for r in (get_settings().rsi_repo_roots or "").split(os.pathsep) if r.strip()
     ]
@@ -2022,6 +2028,7 @@ async def rsi_demo():
 
     paths = demo_paths()
     files = {}
+    here = os.path.dirname(os.path.abspath(__file__))
     for key in ("policies_dir", "repos_dir", "social_dir"):
         root = paths[key]
         found = []
@@ -2032,7 +2039,10 @@ async def rsi_demo():
                 for f in sorted(filenames)
             ]
         files[key] = found
-    return {**paths, "files": files, "available": os.path.isdir(paths["root"])}
+    rel = {
+        k: os.path.relpath(v, here).replace(os.sep, "/") for k, v in paths.items()
+    }  # e.g. examples/demo/policies: no machine-specific paths in the form
+    return {**rel, "files": files, "available": os.path.isdir(paths["root"])}
 
 
 @app.post("/start_rsi")

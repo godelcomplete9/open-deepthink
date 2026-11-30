@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/prism-toolbar.min.css">
     <link rel="stylesheet" href="css/node-chat.css">
     <link rel="stylesheet" href="css/theme.css?v=2">
-    <link rel="stylesheet" href="css/rsi.css?v=2">
+    <link rel="stylesheet" href="css/rsi.css?v=3">
     <link rel="stylesheet" href="css/theory.css?v=1">
 </head>
 
@@ -147,15 +147,15 @@
                     </div>
                     <div class="rsi-field rsi-field--grow">
                         <label for="rsi-policies-dir">Policies directory (policies, runbooks, standards)</label>
-                        <input type="text" id="rsi-policies-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/security/policies">
+                        <input type="text" id="rsi-policies-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. examples/demo/policies (relative to the app, or an absolute path)">
                     </div>
                     <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
                         <label for="rsi-repos-dir">Repositories directory (the folder that holds the repositories; optional)</label>
-                        <input type="text" id="rsi-repos-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/repos">
+                        <input type="text" id="rsi-repos-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. examples/demo/repos">
                     </div>
                     <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
                         <label for="rsi-social-dir">Social-engineering profiles directory (role level; optional)</label>
-                        <input type="text" id="rsi-social-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. /srv/security/social">
+                        <input type="text" id="rsi-social-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. examples/demo/social">
                         <span class="app-hint">Profiles are JSON, or text and PDF written as <code>Role:</code>, <code>Channels:</code>, <code>Can:</code>, <code>Verification:</code> lines, with an <code>Authorized by:</code> line. Names, contact details, biographies and personality data (Big Five, MBTI) are dropped, not analysed.</span>
                     </div>
                 </div>
@@ -254,7 +254,7 @@
                             <label class="rsi-slider">S<sub>min</sub> storing threshold <b id="rsi-s-s_min-v"></b><input type="range" id="rsi-s-s_min" min="0.1" max="0.9" step="0.01" value="0.5"></label>
                             <label class="rsi-slider">ζ damage Leak does <b id="rsi-s-zeta-v"></b><input type="range" id="rsi-s-zeta" min="0" max="0.8" step="0.01" value="0.15"></label>
                             <label class="rsi-slider">θ transduction to energy <b id="rsi-s-theta_p-v"></b><input type="range" id="rsi-s-theta_p" min="0" max="0.9" step="0.01" value="0.3"></label>
-                            <label class="rsi-slider">q registration quantum <b id="rsi-s-q-v"></b><input type="range" id="rsi-s-q" min="0" max="0.2" step="0.005" value="0.02"></label>
+                            <label class="rsi-slider">q minimum stored arrival (smaller arrivals are lost) <b id="rsi-s-q-v"></b><input type="range" id="rsi-s-q" min="0" max="0.2" step="0.005" value="0.02"></label>
                             <label class="rsi-slider">R channel scale <b id="rsi-s-r_scale-v"></b><input type="range" id="rsi-s-r_scale" min="0.02" max="0.4" step="0.01" value="0.1"></label>
                         </div>
                         <button type="button" id="rsi-reset-sens" class="app-btn--ghost">Reset to drive defaults</button>
@@ -264,15 +264,15 @@
                 <div class="app-split">
                     <div class="app-subpanel app-split__pane">
                         <div class="app-subpanel__title">Models</div>
-                        <p class="app-hint" style="margin-bottom: 0.5rem;"><b>Driver</b> (lattice, heals, controls) is always local: the llama.cpp server set at the top. <b>Mapper</b> (table of correspondences) uses OpenRouter when an API key is set; otherwise the driver maps.</p>
+                        <p class="app-hint" style="margin-bottom: 0.5rem;"><b>Driver</b> (lattice, heals, controls) is always local: the llama.cpp server set at the top. <b>Mapper</b> (table of correspondences) runs on OpenRouter with the token below; without a token the driver maps.</p>
                         <div class="app-control-row" style="margin-bottom: 0;">
                             <div class="rsi-field rsi-field--grow">
-                                <label for="rsi-mapper-model">Mapper model (recommended: ARC-AGI-2 &gt; 70)</label>
-                                <input type="text" id="rsi-mapper-model" class="app-input--compact" style="width: 100% !important;" placeholder="openrouter model id">
+                                <label for="rsi-mapper-key">OpenRouter API token (mapper)</label>
+                                <input type="password" id="rsi-mapper-key" class="app-input--compact" style="width: 100% !important;" placeholder="sk-or-…" autocomplete="off">
                             </div>
-                            <div class="rsi-field">
-                                <label for="rsi-mapper-arc">Declared ARC-AGI-2</label>
-                                <input type="number" id="rsi-mapper-arc" class="app-input--compact app-input--medium" min="0" max="100" step="0.1" placeholder="%">
+                            <div class="rsi-field rsi-field--grow">
+                                <label for="rsi-mapper-model">Mapper model</label>
+                                <input type="text" id="rsi-mapper-model" class="app-input--compact" style="width: 100% !important;" placeholder="OpenRouter model id (default from settings)">
                             </div>
                         </div>
                     </div>
@@ -737,8 +737,8 @@
     <script src="js/components/memory-calculator.js"></script>
     <script src="js/components/node-chat.js"></script>
     <script src="js/components/vortex-animation.js?v=4"></script>
-    <script src="js/components/rsi-lattice.js?v=2"></script>
-    <script src="js/components/rsi-mode.js?v=2"></script>
+    <script src="js/components/rsi-lattice.js?v=3"></script>
+    <script src="js/components/rsi-mode.js?v=3"></script>
     <script src="js/components/theory-swarm.js?v=1"></script>
     <script>
         const APP_COLORS = {
