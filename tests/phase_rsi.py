@@ -739,8 +739,11 @@ def t17():
     old = os.environ.pop("RSI_REPO_ROOTS", None)
     try:
         get_settings.cache_clear()
+        os.environ.pop("RSI_DATA_ROOTS", None)
         r = client.post("/start_rsi", json={**base, "repo_path": str(SURFACE / "repo")})
-        assert r.status_code == 400 and "RSI_REPO_ROOTS" in r.json()["message"], r.text
+        assert r.status_code == 400 and "RSI_DATA_ROOTS" in r.json()["message"], r.text
+        r = client.post("/start_rsi", json={**base, "policies_dir": str(ROOT / "deepthink")})
+        assert r.status_code == 400 and "outside" in r.json()["message"], r.text
         os.environ["RSI_REPO_ROOTS"] = str(SURFACE)
         get_settings.cache_clear()
         r = client.post("/start_rsi", json={**base, "repo_path": str(ROOT / "deepthink")})
@@ -763,7 +766,7 @@ def t17():
         importlib.invalidate_caches()
 
 
-chk("API: repository scans only under RSI_REPO_ROOTS; profile must be a JSON object", t17)
+chk("API: directories only under RSI_DATA_ROOTS or the demo; profile must be a JSON object", t17)
 
 
 VERDICTS = {
@@ -1122,6 +1125,101 @@ def t23():
 
 
 chk("evolution at equilibrium: no leak, fixed policy, new structures still breed", t23)
+
+
+DEMO = ROOT / "examples" / "demo"
+
+
+def t24():
+    from deepthink.nomosloop import repo, security, social, sources
+
+    # policies: every document in the folder, any text format, ids prefixed per document
+    text, meta = sources.load_policies(str(DEMO / "policies"))
+    exts = {Path(f).suffix for f in meta["files"]}
+    assert {".pdf", ".docx", ".md", ".txt"} <= exts, meta["files"]
+    lat = security.parse_policy(text, "x")
+    ids = {r["id"] for lv in lat["levels"] for r in lv["rules"]}
+    assert {"access-logging§2", "identity-verification§2", "network-segmentation§2"} <= ids, ids
+    pairs = {(a.split("/")[-1], b.split("/")[-1]) for a, b, _ in security.contradictions(lat)}
+    assert ("access-logging§2", "access-logging§7") in pairs, pairs
+    # one document keeps its own ids
+    one, _ = sources.load_policies(str(ACCESS))
+    assert "§2" in {
+        r["id"] for lv in security.parse_policy(one, "y")["levels"] for r in lv["rules"]
+    }
+    # repositories: a folder of repositories, counted per repository
+    scan = repo.scan_repositories(str(DEMO / "repos"))
+    assert set(scan.repos) == {"hr-portal", "infra-scripts", "payments-api"}, scan.repos
+    assert all(n > 0 for n in scan.repos.values()), scan.repos
+    assert any(f.location.startswith("hr-portal/") for f in scan.facts)
+    # profiles: text and PDF lines merged with JSON; individuals dropped
+    prof, pm = sources.load_profiles(str(DEMO / "social"))
+    assert {r["role"] for r in prof["roles"]} == {"help desk", "reception", "accounts payable"}
+    assert prof["authorization"]["by"]
+    facts, smeta = social.analyze(str(DEMO / "social"), text)
+    assert "people (individuals)" in smeta["dropped"], smeta
+    assert {"pretext-reset", "payment-redirect"} <= {f.rule for f in facts}
+    parsed = sources.parse_profile_text(
+        "TITLE: X\nAuthorized by: CISO\nRole: help desk\nChannels: phone and chat\nCan: reset passwords\n"
+        "Verification: none\nMBTI: INTJ\nUrgent requests are handled the same day."
+    )
+    assert parsed["roles"] == [
+        {
+            "role": "help desk",
+            "channels": ["phone", "chat"],
+            "can": ["reset passwords"],
+            "verification": [],
+            "mbti": "INTJ",
+        }
+    ], parsed
+    assert parsed["procedures"] == ["Urgent requests are handled the same day."]
+    assert social.sanitize({"authorization": {"by": "x"}, **parsed})[1] == ["roles[0].mbti"]
+    # a folder with nothing readable is refused
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "blob.bin").write_bytes(b"\0\0\0")
+        try:
+            sources.load_policies(d)
+            raise AssertionError("empty folder accepted")
+        except ValueError:
+            pass
+
+
+chk("directory inputs: policies, repositories and profiles in any text format", t24)
+
+
+def t25():
+    import app as app_mod
+    from deepthink.cli import build_parser
+    from deepthink.nomosloop import sources
+    from fastapi.testclient import TestClient
+
+    demo = TestClient(app_mod.app).get("/rsi_demo").json()
+    assert demo["available"] and demo["files"]["policies_dir"] and demo["files"]["repos_dir"]
+    for key in ("policies_dir", "repos_dir", "social_dir"):
+        assert app_mod._rsi_dir(demo[key]) == str(Path(demo[key]).resolve())  # always allowed
+    text, meta = sources.load_policies(demo["policies_dir"])
+    res = run(
+        text,
+        {
+            "offline": True,
+            "iterations": 1,
+            "repos_dir": demo["repos_dir"],
+            "social_dir": demo["social_dir"],
+            "sources": {"policies": meta},
+        },
+    )
+    assert not res.get("error"), res.get("error")
+    assert res["sources"]["policies"]["files"] == meta["files"]
+    assert set(res["surface"]["code"]["repos"]) == {"hr-portal", "infra-scripts", "payments-api"}
+    by_rule = {r["rule"]: r for r in res["discrepancies"]}
+    assert by_rule["pretext-reset"]["contradicts"] == ["pol/L2/identity-verification§2"], by_rule[
+        "pretext-reset"
+    ]
+    args = build_parser().parse_args(["rsi", "--demo", "--repos", "x"])
+    assert args.demo and args.input is None and args.repo == "x"
+
+
+chk("demo sample: served to the GUI, always readable, runs end to end", t25)
 
 
 ok = sum(1 for _, s, _ in results if s == "OK")

@@ -22,11 +22,16 @@ Model roles:
 
 Artifacts beside the policy (optional):
 
-* ``params["repo_path"]``: a local repository or file. Its code and
+Inputs are directories (``sources.py``): the policies directory is read by
+the caller (``sources.load_policies``) into ``raw_text``; the repositories
+directory holds a collection of repositories, one per sub-folder; the
+social-engineering directory holds role-level profiles as JSON, text or PDF.
+
+* ``params["repos_dir"]`` (or ``repo_path``): a folder of repositories. Their code and
   configuration are scanned (``repo.py``) and every security fact is read
   against the policy, so code that does what a clause forbids becomes a
   finding.
-* ``params["social_profile"]``: a role-level profile of the institution's
+* ``params["social_dir"]`` (or ``social_profile``): role-level profiles of the institution's
   procedures (``social.py``), for the social-engineering layer. It needs an
   ``authorization`` block; personal and psychometric data is not admitted.
 
@@ -77,7 +82,10 @@ def default_rsi_params() -> dict[str, Any]:
         "mapper_arc_agi2": None,  # declared ARC-AGI-2 score of the mapper
         "require_local_driver": True,
         "repo_path": "",  # local repository or file to analyse beside the policy
-        "social_profile": None,  # role-level profile (dict, JSON text or .json path)
+        "social_profile": None,  # role-level profile (dict, JSON text, or a file/directory path)
+        "repos_dir": "",  # folder holding a collection of repositories (one per sub-folder)
+        "social_dir": "",  # folder of social-engineering profiles (JSON, text, PDF)
+        "sources": {},  # what the caller read (e.g. sources.load_policies meta), echoed in the result
         "surface_remote_mapping": False,  # send code/social facts to a remote mapper
         # active evolution (evolution.EvolveConfig): {enabled, universes, generations, keep,
         # ticks, probes, trigger: always|calm, adopt: none|gate, seed}
@@ -93,7 +101,7 @@ def collect_surface(
     meta: dict[str, Any] = {}
     if repo_path:
         try:
-            scan = repo.scan_repository(str(repo_path))
+            scan = repo.scan_repositories(str(repo_path))
         except FileNotFoundError as e:
             raise ValueError(f"repository not found: {repo_path!r}") from e
         facts += [f.as_dict() for f in scan.facts]
@@ -285,7 +293,10 @@ async def run_rsi_pipeline(
         "evolve": evolution.EvolveConfig.from_dict(p.get("evolve")).as_dict(),
     }
     surface_facts, surface_meta = await asyncio.to_thread(
-        collect_surface, raw_text, str(p.get("repo_path") or ""), p.get("social_profile")
+        collect_surface,
+        raw_text,
+        str(p.get("repos_dir") or p.get("repo_path") or ""),
+        p.get("social_dir") or p.get("social_profile"),
     )
     lora_cfg = dict(p.get("lora") or {})
     if lora_cfg.get("enabled") and not lora_cfg.get("base_url") and llm is not None:
@@ -433,6 +444,7 @@ async def run_rsi_pipeline(
             "coverage": world.coverage_history if world else [],
             "rounds_per_solve": round(world.rounds_per_solve(), 4) if world else 0.0,
             "surface": surface_meta,
+            "sources": dict(p.get("sources") or {}),
             "discrepancies": discrepancies,
             "evolution": state.get("evolution", []) or [],
             "lora": lst.as_dict() if hasattr(lst, "as_dict") else {},

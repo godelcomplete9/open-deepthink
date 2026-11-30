@@ -1953,25 +1953,35 @@ def _build_rsi_models(payload: dict):
     return driver, mapper
 
 
-def _rsi_repo_path(value) -> str:
-    """A repository path the server may scan: only under RSI_REPO_ROOTS (empty disables it)."""
+def _rsi_dir(value, what: str = "Directory") -> str:
+    """A directory the server may read: the bundled demo, or a folder under RSI_DATA_ROOTS."""
+    from deepthink.nomosloop.sources import DEMO_DIR
+
     path = str(value or "").strip()
     if not path:
         return ""
-    roots = [r for r in (get_settings().rsi_repo_roots or "").split(os.pathsep) if r.strip()]
-    if not roots:
-        raise ValueError(
-            "Repository analysis from the web UI is off. Set RSI_REPO_ROOTS on the server "
-            "to the folders it may read, or use `deepthink rsi --repo`."
-        )
+    roots = [DEMO_DIR] + [
+        r for r in (get_settings().rsi_repo_roots or "").split(os.pathsep) if r.strip()
+    ]
     real = os.path.realpath(path)
     for root in roots:
         base = os.path.realpath(root.strip())
-        if os.path.commonpath([real, base]) == base:
+        try:
+            inside = os.path.commonpath([real, base]) == base
+        except ValueError:  # different drives on Windows
+            inside = False
+        if inside:
             if not os.path.exists(real):
-                raise ValueError("Repository path does not exist on the server.")
+                raise ValueError(f"{what} does not exist on the server.")
             return real
-    raise ValueError("Repository path is outside RSI_REPO_ROOTS.")
+    raise ValueError(
+        f"{what} is outside the folders this server may read. Set RSI_DATA_ROOTS on the server "
+        "(the bundled demo is always allowed), or use the CLI."
+    )
+
+
+def _rsi_repo_path(value) -> str:
+    return _rsi_dir(value, "Repositories directory")
 
 
 def _rsi_social_profile(value):
@@ -2005,6 +2015,26 @@ async def rsi_examples():
     return {"examples": out}
 
 
+@app.get("/rsi_demo")
+async def rsi_demo():
+    """The bundled demo: one server-side directory per input, with the files each holds."""
+    from deepthink.nomosloop.sources import demo_paths
+
+    paths = demo_paths()
+    files = {}
+    for key in ("policies_dir", "repos_dir", "social_dir"):
+        root = paths[key]
+        found = []
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+            found += [
+                os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/")
+                for f in sorted(filenames)
+            ]
+        files[key] = found
+    return {**paths, "files": files, "available": os.path.isdir(paths["root"])}
+
+
 @app.post("/start_rsi")
 async def start_rsi(payload: dict = Body(...)):
     """Start one RSI security run in the background; progress streams over /stream_log."""
@@ -2014,9 +2044,21 @@ async def start_rsi(payload: dict = Body(...)):
     if active_rsi_task is not None and not active_rsi_task.done():
         return JSONResponse(status_code=409, content={"message": "An RSI run is already active."})
 
+    from deepthink.nomosloop import sources as rsi_sources
+
     text = str(payload.get("text", "") or "")
+    read_meta: dict = {}
+    if payload.get("policies_dir"):
+        try:
+            text, read_meta = rsi_sources.load_policies(
+                _rsi_dir(payload.get("policies_dir"), "Policies directory")
+            )
+        except (OSError, ValueError) as e:
+            return JSONResponse(status_code=400, content={"message": str(e)})
     if not text.strip():
-        return JSONResponse(status_code=400, content={"message": "Paste a security policy first."})
+        return JSONResponse(
+            status_code=400, content={"message": "Choose a policies directory (or load the demo)."}
+        )
     if len(text) > _RSI_MAX_CHARS:
         return JSONResponse(
             status_code=400,
@@ -2068,8 +2110,11 @@ async def start_rsi(payload: dict = Body(...)):
     offline = bool(payload.get("offline", False))
     objective = str(payload.get("objective") or "")[:400]
     try:
-        repo_path = _rsi_repo_path(payload.get("repo_path"))
-        social_profile = _rsi_social_profile(payload.get("social_profile"))
+        repo_path = _rsi_dir(
+            payload.get("repos_dir") or payload.get("repo_path"), "Repositories directory"
+        )
+        social_dir = _rsi_dir(payload.get("social_dir"), "Profiles directory")
+        social_profile = social_dir or _rsi_social_profile(payload.get("social_profile"))
     except ValueError as e:
         return JSONResponse(status_code=400, content={"message": str(e)})
     evolve_in = payload.get("evolve") or {}
@@ -2116,8 +2161,9 @@ async def start_rsi(payload: dict = Body(...)):
                     "objective": objective,
                     "mapper_arc_agi2": arc,
                     "lora": lora,
-                    "repo_path": repo_path,
+                    "repos_dir": repo_path,
                     "social_profile": social_profile,
+                    "sources": {"policies": read_meta} if read_meta else {},
                     "evolve": evolve,
                 },
                 log=_log,

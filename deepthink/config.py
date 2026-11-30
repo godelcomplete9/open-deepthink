@@ -220,8 +220,8 @@ class Settings(BaseSettings):
     )
     rsi_repo_roots: str = Field(
         default="",
-        validation_alias=AliasChoices("RSI_REPO_ROOTS", "rsi_repo_roots"),
-        description="Folders (os.pathsep-separated) under which the web UI may scan a repository; empty disables it",
+        validation_alias=AliasChoices("RSI_DATA_ROOTS", "RSI_REPO_ROOTS", "rsi_repo_roots"),
+        description="Folders (os.pathsep-separated) the web UI may read policies, repositories and profiles from; the bundled demo is always allowed",
     )
 
     # --- Paths / state ---

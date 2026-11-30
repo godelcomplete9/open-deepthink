@@ -1,5 +1,12 @@
 # Release Notes — `0.5.0`
 
+### RSI: directory inputs and a demo
+* Policies, repositories and social-engineering profiles are passed as directories of documents in any text format: PDF, Word, Markdown, text, HTML, JSON… (`deepthink/nomosloop/sources.py`)
+* Several policy documents are parsed one by one; their clause ids carry the document's name. The repositories input is the folder that holds a collection of repositories. Profiles may be JSON, or text and PDF written as `Role:` / `Channels:` / `Can:` / `Verification:` lines
+* CLI: `--policies DIR`, `--repos DIR`, `--social DIR`, `--demo`. API: `policies_dir`, `repos_dir`, `social_dir`; `GET /rsi_demo`
+* Web UI: three directory fields and a **Load demo** button; the server reads only the demo and `RSI_DATA_ROOTS` (`RSI_REPO_ROOTS` still works)
+* Demo sample in `examples/demo/`, rebuilt by `scripts/build_rsi_demo.py`
+
 **Tagline:** "Active evolution: alternate universes bred in the lattice" · "Code and people beside the policy" · "Brainstorming mode restored"
 
 ### Brainstorming mode restored

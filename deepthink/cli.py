@@ -8,7 +8,8 @@ Usage::
     deepthink theory --prompt "…" [--swarm 5] [--domain olympiad] [--debug]
     deepthink qnn  --prompt "…" [--debug]
     deepthink qdad --prompt "…" [--debug]
-    deepthink rsi  --input policy.txt [--repo DIR] [--social profile.json] [--evolve] [--drive leak|stock|bal] [--offline]
+    deepthink rsi  --policies DIR [--repos DIR] [--social DIR] [--evolve] [--drive leak|stock|bal] [--offline]
+    deepthink rsi  --demo --offline
     deepthink version
 """
 
@@ -352,10 +353,22 @@ def cmd_rsi(args: argparse.Namespace) -> int:
         params["mutators"] = args.mutators
     if args.mapper_arc_agi2 is not None:
         params["mapper_arc_agi2"] = args.mapper_arc_agi2
+    from deepthink.nomosloop import sources
+
+    if args.demo:
+        demo = sources.demo_paths()
+        args.input = args.input or demo["policies_dir"]
+        args.repo = args.repo or demo["repos_dir"]
+        args.social = args.social or demo["social_dir"]
+        if args.title == "policy":
+            args.title = "demo"
+    if not args.input:
+        print("Give --policies DIR (or --demo).", file=sys.stderr)
+        return 2
     if args.repo:
-        params["repo_path"] = args.repo
+        params["repos_dir"] = args.repo
     if args.social:
-        params["social_profile"] = args.social
+        params["social_dir"] = args.social
     if args.surface_remote_mapping:
         params["surface_remote_mapping"] = True
     if args.evolve:
@@ -381,14 +394,14 @@ def cmd_rsi(args: argparse.Namespace) -> int:
             params["lora"]["program"] = {"enabled": True, "adapter_ids": ids}
 
     try:
-        with open(args.input, encoding="utf-8", errors="replace") as f:
-            raw_text = f.read()
-    except OSError as e:
-        print(f"Failed to read --input {args.input!r}: {e}", file=sys.stderr)
+        raw_text, read_meta = sources.load_policies(args.input)
+    except (OSError, ValueError) as e:
+        print(f"Failed to read --policies {args.input!r}: {e}", file=sys.stderr)
         return 2
-    if not raw_text.strip():
-        print(f"--input {args.input!r} is empty; nothing to analyse.", file=sys.stderr)
-        return 2
+    params["sources"] = {"policies": read_meta}
+    print(
+        f"policies: {len(read_meta['files'])} documents from {read_meta['root']}", file=sys.stderr
+    )
 
     mutators = params.get("mutators")
     est = estimate_rsi_cost(
@@ -594,18 +607,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="Run the RSI security loop over a policy (findings + hardened policy)",
     )
     p_rsi.add_argument(
-        "--input", "-i", required=True, help="Security policy, runbook or standard (.txt/.md)"
+        "--policies",
+        "--input",
+        "-i",
+        dest="input",
+        default=None,
+        help="Directory of policies, runbooks or standards in any text format (PDF, Word, Markdown, text…), or one file",
+    )
+    p_rsi.add_argument(
+        "--demo",
+        action="store_true",
+        help="Use the bundled demo (examples/demo) for any input not given",
     )
     p_rsi.add_argument("--title", default="policy", help="Policy title")
     p_rsi.add_argument(
+        "--repos",
         "--repo",
+        dest="repo",
         default=None,
-        help="Local repository (or file) whose code and configuration are read against the policy",
+        help="Directory holding a collection of repositories (one per sub-folder), read against the policy",
     )
     p_rsi.add_argument(
         "--social",
         default=None,
-        help="Role-level social-engineering profile (.json, needs an 'authorization' block)",
+        help="Directory of role-level social-engineering profiles (JSON, text or PDF; needs an authorization line)",
     )
     p_rsi.add_argument(
         "--surface-remote-mapping",

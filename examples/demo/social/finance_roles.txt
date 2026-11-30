@@ -1,0 +1,10 @@
+Role: accounts payable
+Headcount: 3
+Channels: email
+Can: change vendor bank details, release payments
+Approvals: 1
+Verification: none
+Training: annual
+
+Reporting channel: none
+Phishing simulation: no
