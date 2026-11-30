@@ -264,10 +264,23 @@
                 <div class="app-split">
                     <div class="app-subpanel app-split__pane">
                         <div class="app-subpanel__title">Models</div>
-                        <p class="app-hint" style="margin-bottom: 0.5rem;"><b>Driver</b> (lattice, heals, controls) is always local: the llama.cpp server set at the top. <b>Mapper</b> (table of correspondences) runs on OpenRouter with the token below; without a token the driver maps.</p>
+                        <p class="app-hint" style="margin-bottom: 0.5rem;"><b>Driver</b> (analyzes the artifact space: heals, findings, controls) is the local llama.cpp server set at the top, or, for tests, OpenRouter models without LoRA. <b>Mapper</b> (table of correspondences) runs on OpenRouter with the token below; without a token the driver maps.</p>
+                        <div class="app-control-row" style="margin-bottom: 0.5rem;">
+                            <div class="rsi-field">
+                                <label for="rsi-driver-mode">Driver</label>
+                                <select id="rsi-driver-mode" class="app-input--compact">
+                                    <option value="local" selected>Local llama.cpp (LoRA)</option>
+                                    <option value="remote-test">OpenRouter (tests, LoRA-less)</option>
+                                </select>
+                            </div>
+                            <div class="rsi-field rsi-field--grow hidden" id="rsi-driver-models-field">
+                                <label for="rsi-driver-models">Test driver models (comma-separated, rotated on rate limits)</label>
+                                <input type="text" id="rsi-driver-models" class="app-input--compact" style="width: 100% !important;" placeholder="default: four free models">
+                            </div>
+                        </div>
                         <div class="app-control-row" style="margin-bottom: 0;">
                             <div class="rsi-field rsi-field--grow">
-                                <label for="rsi-mapper-key">OpenRouter API token (mapper)</label>
+                                <label for="rsi-mapper-key">OpenRouter API token (mapper and test driver)</label>
                                 <input type="password" id="rsi-mapper-key" class="app-input--compact" style="width: 100% !important;" placeholder="sk-or-…" autocomplete="off">
                             </div>
                             <div class="rsi-field rsi-field--grow">
@@ -738,7 +751,7 @@
     <script src="js/components/node-chat.js"></script>
     <script src="js/components/vortex-animation.js?v=4"></script>
     <script src="js/components/rsi-lattice.js?v=3"></script>
-    <script src="js/components/rsi-mode.js?v=3"></script>
+    <script src="js/components/rsi-mode.js?v=5"></script>
     <script src="js/components/theory-swarm.js?v=1"></script>
     <script>
         const APP_COLORS = {

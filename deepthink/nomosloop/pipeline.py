@@ -81,6 +81,8 @@ def default_rsi_params() -> dict[str, Any]:
         "lora": {},  # LoraConfig fields + "program": {enabled, adapter_ids, allow_negative, sample}
         "mapper_arc_agi2": None,  # declared ARC-AGI-2 score of the mapper
         "require_local_driver": True,
+        # "local" (default) | "remote-test": an OpenRouter driver for tests, LoRA-less
+        "driver_mode": "local",
         "repo_path": "",  # local repository or file to analyse beside the policy
         "social_profile": None,  # role-level profile (dict, JSON text, or a file/directory path)
         "repos_dir": "",  # folder holding a collection of repositories (one per sub-folder)
@@ -269,9 +271,22 @@ async def run_rsi_pipeline(
     drive = str(p.get("drive") or "bal")
     if drive not in DRIVES:
         raise ValueError(f"drive must be one of {DRIVES}, got {drive!r}")
+    driver_mode = str(p.get("driver_mode") or "local")
+    if driver_mode not in ("local", "remote-test"):
+        raise ValueError(f"driver_mode must be local or remote-test, got {driver_mode!r}")
+    remote_test = driver_mode == "remote-test" and llm is not None and not offline
+    if remote_test:
+        lora_in = dict(p.get("lora") or {})
+        prog_in = lora_in.get("program") if isinstance(lora_in.get("program"), dict) else {}
+        if lora_in.get("enabled") or (prog_in or {}).get("enabled"):
+            raise ValueError(
+                "A remote test driver runs LoRA-less: an adapter can only be clamped into a "
+                "local llama.cpp driver. Turn the LoRA loop and weight programming off."
+            )
     if (
         llm is not None
         and not offline
+        and not remote_test
         and p.get("require_local_driver", True)
         and not is_local_llm(llm)
     ):
@@ -299,13 +314,20 @@ async def run_rsi_pipeline(
         p.get("social_dir") or p.get("social_profile"),
     )
     lora_cfg = dict(p.get("lora") or {})
-    if lora_cfg.get("enabled") and not lora_cfg.get("base_url") and llm is not None:
+    if (
+        lora_cfg.get("enabled")
+        and not lora_cfg.get("base_url")
+        and llm is not None
+        and not remote_test
+    ):
         url = llm_endpoint(llm)
         if url:
             lora_cfg["base_url"] = url
     lora_cfg.setdefault("train_cmd", os.environ.get("RSI_LORA_TRAIN_CMD", ""))
     if llm is None or offline:
         driver_desc = "offline"
+    elif remote_test:
+        driver_desc = f"openrouter test driver (LoRA-less): {getattr(llm, 'model_name', '') or llm_endpoint(llm)}"
     else:
         driver_desc = llm_endpoint(llm) or "in-process"
     if offline:
@@ -426,7 +448,12 @@ async def run_rsi_pipeline(
             "num_rules": sum(len(lv.get("rules", []) or []) for lv in lat.get("levels", []) or []),
             "drive": drive,
             "lambda_am": rsi_cfg["lambda_am"],
-            "driver": {"endpoint": driver_desc, "local": True},
+            "driver": {
+                "endpoint": driver_desc,
+                "local": not remote_test,
+                "mode": "remote-test (LoRA-less)" if remote_test else "local",
+                "calls": list(getattr(llm, "calls", []) or [])[-200:] if remote_test else [],
+            },
             "mapper": {"endpoint": mapper_desc, "arc_agi2_declared": rsi_cfg["mapper_arc_agi2"]},
             "editor": {"model": str(editor_desc), "programming": bool(prog.get("enabled"))},
             "posture_baseline": float(post[0]["score"]) if post else 0.0,

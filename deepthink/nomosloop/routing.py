@@ -2,8 +2,10 @@
 
 Two tiers, and the split is a rule of the engine, not a preference:
 
-- **driver** (must be local): drives the Agent Mechanics lattice and its
-  agents. Tokenising, motif mining, consistency checks, heal and stock
+- **driver** (local by default): drives the Agent Mechanics lattice and its
+  agents. For tests only, the driver may be an OpenRouter model
+  (``RotatingRouterChat``, ``params["driver_mode"] = "remote-test"``); such a
+  run is LoRA-less, since an adapter can only be clamped into a local server. Tokenising, motif mining, consistency checks, heal and stock
   chain-of-thought, code generation and artifact design all run here. A
   driver call is never sent to a remote API. Without a local driver bridge
   it falls back to deterministic offline heuristics.
@@ -174,6 +176,130 @@ class RouterChat:
         )
         text = (resp.choices[0].message.content or "") if resp.choices else ""
         return SimpleNamespace(content=text)
+
+
+# The demo's model, used as both driver and mapper: ERNIE 5.5 Flash Preview, zero-priced.
+DEMO_MODEL = "baidu/ernie-5.5-flash-preview:free"
+
+# Zero-priced OpenRouter models, rotated by the test driver (free models are rate limited).
+FREE_TEST_DRIVERS = (
+    DEMO_MODEL,
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
+    "inclusionai/ling-3.2-flash:free",
+)
+
+
+class RotatingRouterChat:
+    """OpenRouter chat model for test drivers: rotates models and respects rate limits.
+
+    Requests are paced globally (``min_interval`` seconds apart, since free
+    models share one per-account limit). A model that answers 429 or a server
+    error goes on a growing cooldown (``Retry-After`` honoured) and the next
+    model is tried. When every model is cooling, it waits for the first to be
+    ready, up to ``max_wait`` seconds, then gives up.
+    """
+
+    def __init__(
+        self,
+        models: list[str] | tuple[str, ...],
+        api_key: str,
+        base_url: str = OPENROUTER_BASE,
+        min_interval: float = 3.0,
+        max_wait: float = 90.0,
+        max_tokens: int = 1024,
+        timeout: float = 120.0,
+        client_factory: Callable[..., Any] | None = None,
+        clock: Callable[[], float] | None = None,
+        sleep: Callable[[float], None] | None = None,
+    ) -> None:
+        import time
+
+        self.models = [m.strip() for m in models if m and m.strip()]
+        if not self.models:
+            raise ValueError("RotatingRouterChat needs at least one model")
+        self.model_name = ",".join(self.models)
+        self.base_url = base_url
+        self.min_interval = min_interval
+        self.max_wait = max_wait
+        self.max_tokens = max_tokens
+        self.timeout = timeout
+        self._key = api_key
+        self._factory = client_factory
+        self._clock = clock or time.monotonic
+        self._sleep = sleep or time.sleep
+        self._ready = {m: 0.0 for m in self.models}
+        self._strikes = {m: 0 for m in self.models}
+        self._last = -1e9
+        self._cursor = 0
+        self.calls: list[dict[str, Any]] = []
+
+    def _client(self) -> Any:
+        if self._factory is not None:
+            return self._factory()
+        from openai import OpenAI
+
+        return OpenAI(base_url=self.base_url, api_key=self._key, timeout=self.timeout)
+
+    @staticmethod
+    def _retryable(err: Exception) -> tuple[bool, float | None]:
+        code = getattr(err, "status_code", None) or getattr(
+            getattr(err, "response", None), "status_code", None
+        )
+        after = None
+        headers = getattr(getattr(err, "response", None), "headers", None) or {}
+        try:
+            after = float(headers.get("retry-after")) if headers.get("retry-after") else None
+        except (TypeError, ValueError):
+            after = None
+        text = str(err).lower()
+        hit = code in (408, 429, 500, 502, 503, 504) or "rate limit" in text or "429" in text
+        return hit, after
+
+    def invoke(self, messages: list[tuple[str, str]]) -> Any:
+        from types import SimpleNamespace
+
+        deadline = self._clock() + self.max_wait
+        last_err: Exception | None = None
+        while True:
+            now = self._clock()
+            ready = [m for m in self.models if self._ready[m] <= now]
+            if not ready:
+                wake = min(self._ready.values())
+                if wake > deadline:
+                    raise RuntimeError(f"all test-driver models are rate limited: {last_err}")
+                self._sleep(max(0.0, wake - now))
+                continue
+            order = self.models[self._cursor :] + self.models[: self._cursor]
+            model = next(m for m in order if m in ready)
+            gap = self.min_interval - (now - self._last)
+            if gap > 0:
+                self._sleep(gap)
+            self._last = self._clock()
+            try:
+                resp = self._client().chat.completions.create(
+                    model=model,
+                    messages=[{"role": r, "content": c} for r, c in messages],
+                    max_tokens=self.max_tokens,
+                    extra_headers={"X-Title": "open-deepthink RSI test driver"},
+                )
+            except Exception as err:  # noqa: BLE001 - rotate on rate limits, re-raise the rest
+                retry, after = self._retryable(err)
+                if not retry:
+                    raise
+                last_err = err
+                self._strikes[model] += 1
+                cool = after or min(300.0, 20.0 * 2 ** (self._strikes[model] - 1))
+                self._ready[model] = self._clock() + cool
+                self.calls.append({"model": model, "ok": False, "cooldown": cool})
+                self._cursor = (self.models.index(model) + 1) % len(self.models)
+                continue
+            self._strikes[model] = 0
+            self._cursor = (self.models.index(model) + 1) % len(self.models)
+            text = (resp.choices[0].message.content or "") if resp.choices else ""
+            self.calls.append({"model": model, "ok": True})
+            return SimpleNamespace(content=text)
 
 
 def load_dotenv(path: str = ".env") -> bool:

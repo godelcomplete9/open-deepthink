@@ -356,6 +356,8 @@ const RsiMode = (() => {
             api_key: val('openrouter-api-key'),
             mapper_model: val('rsi-mapper-model'),
             mapper_api_key: val('rsi-mapper-key') || val('openrouter-api-key'),
+            driver_mode: val('rsi-driver-mode') || 'local',
+            driver_models: val('rsi-driver-models'),
             repos_dir: val('rsi-repos-dir'),
             social_dir: val('rsi-social-dir'),
             evolve: $('rsi-evolve-on') && $('rsi-evolve-on').checked ? {
@@ -449,7 +451,19 @@ const RsiMode = (() => {
                     void el.offsetWidth;  // restart the highlight
                     el.classList.add('rsi-flash');
                 });
-                setStatus('Demo data loaded. Click Start RSI Loop to run it.', 'success');
+                // The demo runs on one free OpenRouter model, as driver and mapper.
+                const model = d.model || '';
+                if (model) {
+                    $('rsi-driver-mode').value = 'remote-test';
+                    $('rsi-driver-mode').dispatchEvent(new Event('change'));
+                    $('rsi-driver-models').value = model;
+                    $('rsi-mapper-model').value = model;
+                    $('rsi-offline').checked = false;
+                    box.innerHTML += ` <br>Model: <code>${esc(model)}</code> on OpenRouter, as both driver and mapper (free, LoRA-less).`;
+                }
+                const hasKey = !!(($('rsi-mapper-key') && $('rsi-mapper-key').value.trim()) || ($('openrouter-api-key') && $('openrouter-api-key').value.trim()));
+                setStatus(hasKey ? 'Demo data loaded. Click Start RSI Loop to run it.'
+                    : 'Demo data loaded. Add your OpenRouter token in Models (or tick Simulation Mode to run without models).', hasKey ? 'success' : 'warn');
             } else {
                 box.textContent = `Demo available: ${n('policies_dir')} policy documents, ${repos} repositories, ${n('social_dir')} profile files.`;
             }
@@ -483,6 +497,18 @@ const RsiMode = (() => {
         }
         $('rsi-reset-sens')?.addEventListener('click', () => { touched = new Set(); setDrive(drive); $('rsi-s-r_scale').value = 0.1; showSlider('r_scale'); });
         $('rsi-demo-btn')?.addEventListener('click', () => loadDemo(true));
+        $('rsi-driver-mode')?.addEventListener('change', ev => {
+            const remote = ev.target.value === 'remote-test';
+            $('rsi-driver-models-field')?.classList.toggle('hidden', !remote);
+            ['rsi-lora-on', 'rsi-wsp-on'].forEach(id => {
+                const el = $(id);
+                if (!el) return;
+                if (remote && el.checked) { el.checked = false; el.dispatchEvent(new Event('change')); }
+                el.disabled = remote;
+                el.title = remote ? 'LoRA needs a local driver' : '';
+            });
+            if (remote) setStatus('Test driver: OpenRouter models, LoRA-less. Needs an OpenRouter token.', 'warn');
+        });
         setDrive('bal');
         loadDemo(false);
     }

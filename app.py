@@ -1930,6 +1930,25 @@ def _build_rsi_models(payload: dict):
 
     if payload.get("offline"):
         return None, None
+    key = str(
+        payload.get("mapper_api_key")
+        or payload.get("api_key")
+        or os.environ.get("OPENROUTER_API_KEY", "")
+    ).strip()
+    if str(payload.get("driver_mode") or "local") == "remote-test":
+        from deepthink.nomosloop.routing import FREE_TEST_DRIVERS, RotatingRouterChat
+
+        if not key:
+            raise ValueError("The OpenRouter test driver needs an OpenRouter API token.")
+        models = [m for m in str(payload.get("driver_models") or "").split(",") if m.strip()]
+        driver = RotatingRouterChat(models or list(FREE_TEST_DRIVERS), key)
+        mapper = ChatOpenAI(
+            model=str(payload.get("mapper_model") or get_settings().rsi_mapper_model),
+            openai_api_key=key,
+            openai_api_base="https://openrouter.ai/api/v1",
+            temperature=0.2,
+        )
+        return driver, mapper
     url = str(payload.get("llamacpp_url") or get_settings().normalize_llamacpp_url()).rstrip("/")
     url = url.replace("/chat/completions", "")
     if not is_local_url(url):
@@ -1942,11 +1961,6 @@ def _build_rsi_models(payload: dict):
         max_tokens=1024,
     )
     mapper = None
-    key = str(
-        payload.get("mapper_api_key")
-        or payload.get("api_key")
-        or os.environ.get("OPENROUTER_API_KEY", "")
-    ).strip()
     if key:
         mapper = ChatOpenAI(
             model=str(payload.get("mapper_model") or get_settings().rsi_mapper_model),
@@ -2042,7 +2056,14 @@ async def rsi_demo():
     rel = {
         k: os.path.relpath(v, here).replace(os.sep, "/") for k, v in paths.items()
     }  # e.g. examples/demo/policies: no machine-specific paths in the form
-    return {**rel, "files": files, "available": os.path.isdir(paths["root"])}
+    from deepthink.nomosloop.routing import DEMO_MODEL
+
+    return {
+        **rel,
+        "files": files,
+        "available": os.path.isdir(paths["root"]),
+        "model": DEMO_MODEL,  # driver and mapper for the demo, on OpenRouter
+    }
 
 
 @app.post("/start_rsi")
@@ -2111,6 +2132,14 @@ async def start_rsi(payload: dict = Body(...)):
             }
     except (TypeError, ValueError):
         return JSONResponse(status_code=400, content={"message": "Invalid parameter."})
+    driver_mode = "remote-test" if payload.get("driver_mode") == "remote-test" else "local"
+    if driver_mode == "remote-test" and (lora["enabled"] or lora.get("program")):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "message": "The OpenRouter test driver runs LoRA-less: turn the LoRA loop off."
+            },
+        )
     drive = str(payload.get("drive") or "bal")
     if drive not in ("leak", "stock", "bal"):
         return JSONResponse(
@@ -2175,6 +2204,7 @@ async def start_rsi(payload: dict = Body(...)):
                     "social_profile": social_profile,
                     "sources": {"policies": read_meta} if read_meta else {},
                     "evolve": evolve,
+                    "driver_mode": driver_mode,
                 },
                 log=_log,
                 on_event=_on_event,

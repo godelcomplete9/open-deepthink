@@ -1195,6 +1195,25 @@ def t25():
 
     demo = TestClient(app_mod.app).get("/rsi_demo").json()
     assert demo["available"] and demo["files"]["policies_dir"] and demo["files"]["repos_dir"]
+    from deepthink.nomosloop.routing import DEMO_MODEL, FREE_TEST_DRIVERS
+
+    assert demo["model"] == DEMO_MODEL == "baidu/ernie-5.5-flash-preview:free"
+    assert DEMO_MODEL in FREE_TEST_DRIVERS and DEMO_MODEL.endswith(":free")
+    import os
+    import subprocess
+
+    env = {k: v for k, v in os.environ.items() if k != "OPENROUTER_API_KEY"}
+    cp = subprocess.run(
+        [sys.executable, "-m", "deepthink.cli", "rsi", "--demo"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        env={**env, "PYTHONIOENCODING": "utf-8"},
+        timeout=120,
+    )
+    assert cp.returncode != 0 and "OPENROUTER_API_KEY" in cp.stderr and "--offline" in cp.stderr, (
+        cp.stderr[-400:]
+    )
     for key in ("policies_dir", "repos_dir", "social_dir"):
         assert app_mod._rsi_dir(demo[key]) == str(Path(demo[key]).resolve())  # always allowed
     text, meta = sources.load_policies(demo["policies_dir"])
@@ -1220,6 +1239,91 @@ def t25():
 
 
 chk("demo sample: served to the GUI, always readable, runs end to end", t25)
+
+
+def t26():
+    from deepthink.nomosloop.routing import RotatingRouterChat
+
+    class RateLimited(Exception):
+        status_code = 429
+
+    seen = []
+
+    class FakeClient:
+        class chat:  # noqa: N801
+            class completions:  # noqa: N801
+                @staticmethod
+                def create(model, messages, max_tokens, extra_headers):
+                    seen.append(model)
+                    if model == "a:free":
+                        raise RateLimited("rate limit")
+                    msg = SimpleNamespace(content=f"ok from {model}")
+                    return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+
+    t = [0.0]
+    sleeps = []
+    chat = RotatingRouterChat(
+        ["a:free", "b:free"],
+        "key",
+        min_interval=2.0,
+        client_factory=FakeClient,
+        clock=lambda: t[0],
+        sleep=lambda d: (sleeps.append(d), t.__setitem__(0, t[0] + d)),
+    )
+    assert chat.invoke([("user", "hi")]).content == "ok from b:free"
+    assert seen == ["a:free", "b:free"]  # the rate-limited model is skipped
+    assert chat.invoke([("user", "again")]).content == "ok from b:free"  # a:free still cooling
+    assert any(d >= 2.0 - 1e-9 for d in sleeps)  # requests are paced
+    assert [c["ok"] for c in chat.calls] == [False, True, True]
+
+    class Remote:
+        base_url = "https://openrouter.ai/api/v1"
+        model_name = "x:free"
+        calls = [{"model": "x:free", "ok": True}]
+
+        def invoke(self, messages):
+            return SimpleNamespace(content="Restrict the share to business hours.")
+
+    text = ACCESS.read_text(encoding="utf-8")
+    res = run(text, {"iterations": 1, "drive": "leak", "driver_mode": "remote-test"}, llm=Remote())
+    assert not res.get("error"), res.get("error")
+    assert res["driver"]["local"] is False and "LoRA-less" in res["driver"]["mode"]
+    assert any(not r["offline"] for r in res["routing_log"])
+    for params, needle in (
+        ({"iterations": 1, "driver_mode": "remote-test", "lora": {"enabled": True}}, "LoRA-less"),
+        ({"iterations": 1}, "must be local"),  # local mode still refuses a remote driver
+    ):
+        try:
+            run(text, params, llm=Remote())
+            raise AssertionError(f"accepted: {params}")
+        except ValueError as e:
+            assert needle in str(e), e
+
+    import app as app_mod
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app_mod.app)
+    base = {"text": text, "driver_mode": "remote-test", "llamacpp_url": "http://127.0.0.1:8080"}
+    r = client.post("/start_rsi", json={**base, "mapper_api_key": "k", "lora": {"enabled": True}})
+    assert r.status_code == 400 and "LoRA" in r.json()["message"], r.text
+    import os
+
+    old = os.environ.pop("OPENROUTER_API_KEY", None)
+    try:
+        r = client.post("/start_rsi", json={**base, "api_key": ""})
+        assert r.status_code == 400 and "token" in r.json()["message"], r.text
+    finally:
+        if old is not None:
+            os.environ["OPENROUTER_API_KEY"] = old
+    args = (
+        __import__("deepthink.cli", fromlist=["build_parser"])
+        .build_parser()
+        .parse_args(["rsi", "--demo", "--driver", "openrouter", "--driver-model", "a:free,b:free"])
+    )
+    assert args.driver == "openrouter" and args.driver_model == "a:free,b:free"
+
+
+chk("test driver on OpenRouter: rotation, pacing, LoRA-less, local rule kept", t26)
 
 
 ok = sum(1 for _, s, _ in results if s == "OK")
