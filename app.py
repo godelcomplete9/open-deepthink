@@ -2071,6 +2071,7 @@ async def start_rsi(payload: dict = Body(...)):
     """Start one RSI security run in the background; progress streams over /stream_log."""
     global active_rsi_task
     from deepthink.nomosloop import run_rsi_pipeline
+    from deepthink.nomosloop.present import to_dimensions
 
     if active_rsi_task is not None and not active_rsi_task.done():
         return JSONResponse(status_code=409, content={"message": "An RSI run is already active."})
@@ -2172,7 +2173,7 @@ async def start_rsi(payload: dict = Body(...)):
     loop = asyncio.get_running_loop()
 
     def _emit(obj: dict) -> None:
-        line = "RSI_EVENT: " + json.dumps(obj, default=str)
+        line = "RSI_EVENT: " + json.dumps(to_dimensions(obj), default=str)
         loop.call_soon_threadsafe(log_stream.put_nowait, line)
 
     def _on_event(ev: dict) -> None:

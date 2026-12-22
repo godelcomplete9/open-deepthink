@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/prism-toolbar.min.css">
     <link rel="stylesheet" href="css/node-chat.css">
     <link rel="stylesheet" href="css/theme.css?v=2">
-    <link rel="stylesheet" href="css/rsi.css?v=3">
+    <link rel="stylesheet" href="css/rsi.css?v=4">
     <link rel="stylesheet" href="css/theory.css?v=1">
 </head>
 
@@ -156,7 +156,7 @@
                     <div class="rsi-field rsi-field--grow" style="margin-top: 0.6rem;">
                         <label for="rsi-social-dir">Social-engineering profiles directory (role level; optional)</label>
                         <input type="text" id="rsi-social-dir" class="app-input--compact" style="width: 100% !important;" placeholder="e.g. examples/demo/social">
-                        <span class="app-hint">Profiles are JSON, or text and PDF written as <code>Role:</code>, <code>Channels:</code>, <code>Can:</code>, <code>Verification:</code> lines, with an <code>Authorized by:</code> line. Names, contact details, biographies and personality data (Big Five, MBTI) are dropped, not analysed.</span>
+                        <span class="app-hint">Profiles are JSON, or text and PDF written as <code>Role:</code>, <code>Channels:</code>, <code>Can:</code>, <code>Verification:</code> lines, with an <code>Authorized by:</code> line. Names, contact details, biographies and personality data are dropped, not analysed.</span>
                     </div>
                 </div>
 
@@ -347,11 +347,11 @@
         <div class="rsi-instruments">
             <div class="rsi-card">
                 <div class="rsi-card__title">Posture <b id="rsi-posture-version"></b></div>
-                <div id="rsi-posture"><span class="rsi-empty">Function diversity over contradictory clause pairs, per policy version.</span></div>
+                <div id="rsi-posture"><span class="rsi-empty">Diversity of security dimensions over contradictory clause pairs, per policy version.</span></div>
             </div>
             <div class="rsi-card">
-                <div class="rsi-card__title">Security functions <b>species share</b></div>
-                <div class="rsi-functions" id="rsi-functions"><span class="rsi-empty">How the policy spreads over the eight functions.</span></div>
+                <div class="rsi-card__title">Security dimensions <b>share of the policy</b></div>
+                <div class="rsi-functions" id="rsi-functions"><span class="rsi-empty">How the policy spreads over eight security dimensions, from access rules to incident response.</span></div>
             </div>
             <div class="rsi-card">
                 <div class="rsi-card__title">Agents &amp; ensembles <b id="rsi-agents-count"></b></div>
@@ -750,8 +750,8 @@
     <script src="js/components/memory-calculator.js"></script>
     <script src="js/components/node-chat.js"></script>
     <script src="js/components/vortex-animation.js?v=4"></script>
-    <script src="js/components/rsi-lattice.js?v=3"></script>
-    <script src="js/components/rsi-mode.js?v=5"></script>
+    <script src="js/components/rsi-lattice.js?v=4"></script>
+    <script src="js/components/rsi-mode.js?v=6"></script>
     <script src="js/components/theory-swarm.js?v=1"></script>
     <script>
         const APP_COLORS = {

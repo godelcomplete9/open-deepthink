@@ -220,7 +220,7 @@ It runs on **Agent Mechanics**, a formal theory of agents as conductors of eight
 |---|---|---|
 | **Findings** | the leak-driven side (defensive) | Clauses that cannot both hold, and functions the mapping puts at odds. Each comes with the clauses involved, the licensed operator that healed it in the lattice, and the remediation it implies. Findings are ranked by severity. |
 | **Controls** | the stock-driven side (evolving) | New control clauses written by agents that have a surplus. Each one is kept only if posture rises and no new contradiction appears. |
-| **Hardened policy** | `artifact_emit` | The policy with the kept controls marked, plus the findings and function coverage, in one Markdown report. |
+| **Hardened policy** | `artifact_emit` | The policy with the kept controls marked, plus the findings and coverage by security dimension, in one Markdown report. |
 | **NX-1 log** | the world | Every ensemble as a canonical string, the table of correspondences, and a tick-stamped event log in NX-1 notation. |
 | **LoRA dataset** | the `lora` node | Heal and control traces as chat-format JSONL, ready for a trainer. |
 
@@ -236,6 +236,8 @@ It runs on **Agent Mechanics**, a formal theory of agents as conductors of eight
 | **Ne** | red-team testing, discovery | **Te** | incident response, patching |
 | **Si** | audit logging, retention, baselines | **Fi** | identity, integrity, least privilege |
 | **Se** | real-time monitoring, alerting | **Fe** | coordination, notification, rollout |
+
+The web UI and the report show only the security dimensions: agent names there read `Res-identity>access-…` instead of `Res-Fi>Ti-…`. The species codes stay in the engine, the library result and the NX-1 file (`deepthink/nomosloop/present.py`).
 
 The mapping is done by a **mapper** model. One scoring **above 70 on ARC-AGI-2** is recommended, since the mapping is an abstraction-transfer task. The score you declare is recorded with every row, not verified. Without a mapper, the local driver maps, and offline a lexicon does. Viable operations, one *add control* per under-covered function, become agents too. Each agent gets a name in the treatise's nomenclature, for example `A7=Res-Fi>Ti-stem-FdO/s=2/L=0.24/S=0.76/Lk=Fi:op0.31/…/op=add_control`. Agents that store each other's current cluster into **ensembles** with canonical names.
 

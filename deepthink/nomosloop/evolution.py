@@ -71,6 +71,7 @@ from . import correspondence as tc
 from . import mechanics as am
 from . import security, surface
 from .mechanics import BETA, IDX, RANKS, SIDES, SPECIES, act, agent_name, klein_stack
+from .present import label, notation
 from .world import World, viable_operations
 
 TRIGGERS = ("always", "calm")
@@ -668,7 +669,7 @@ def apply(
             w.spend(a, cost)
             _relink(w, ref, a)
             return [], (
-                f"{a.id} is rewritten on side {g} (ev): hero {before} → {a.hero()}; the identifier is kept, "
+                f"{a.id} is rewritten on side {g} (ev): it now leads on {label(a.hero())} instead of {label(before)}; the identifier is kept, "
                 f"and the step costs energy {cost:.2f}, more with side mass"
             )
 
@@ -696,7 +697,7 @@ def apply(
             w.stems.add((b.id, a.id))
             return (
                 [],
-                f"{a.id} opens a storing stem with {b.id} (σ): {b.id}'s hero {b.hero()} covers {a.id}'s weakest slot {weak}",
+                f"{a.id} opens a storing stem with {b.id} (σ): {b.id} leads on {label(b.hero())}, which {a.id} holds least",
             )
 
     elif op == "store4":
@@ -775,7 +776,7 @@ def apply(
             klein[child.id] = parent.id
             return [child.id], (
                 f"{parent.id} ({parent.rank}) folds onto its {g}-writing (hairpin η_{g}): child {child.id} "
-                f"with stack {'/'.join(child.stack)}, Klein-close to its parent, paid with energy {p.c * mass:.2f}"
+                f"covering {', '.join(label(s) for s in child.stack)}, Klein-close to its parent, paid with energy {p.c * mass:.2f}"
             )
 
     elif op == "birth":
@@ -827,7 +828,7 @@ def apply(
             klein[child.id] = wa.id
             return [child.id], (
                 f"birth a·(α{ag.id}, β{y.id}): child {child.id} stores r of the pair's residual "
-                f"({total:.2f}, mostly {top}) with stack {'/'.join(child.stack)}, Klein-close to the winner {wa.id}"
+                f"({total:.2f}, mostly {label(top)}) and covers {', '.join(label(s) for s in child.stack)}, Klein-close to the winner {wa.id}"
             )
 
     elif op == "arrow":
@@ -1437,7 +1438,7 @@ def report_lines(history: list[dict[str, Any]], detail: int = 5) -> list[str]:
                     out.append(f"- Lattice ({m['symbol']}): {m['agent_change']}.")
             for s in u["structures"][:4]:
                 kc = " · Klein-close" if s.get("klein_close") else ""
-                out.append(f"- Bred: `{s['agent']}={s['name']}`{kc}")
+                out.append(f"- Bred: `{s['agent']}={notation(s['name'])}`{kc}")
             out.append("")
         if probes:
             out += [
