@@ -1326,6 +1326,60 @@ def t26():
 chk("test driver on OpenRouter: rotation, pacing, LoRA-less, local rule kept", t26)
 
 
+def t27():
+    """The web UI and the report show security dimensions, never species codes."""
+    import json
+    import re
+
+    from deepthink.nomosloop import sources
+    from deepthink.nomosloop.mechanics import LABEL_TO_STACK, SPECIES
+    from deepthink.nomosloop.present import DIMENSIONS, notation, to_dimensions
+
+    assert set(DIMENSIONS) == set(SPECIES)
+    assert len({t for t, _ in DIMENSIONS.values()}) == 8
+    assert notation("Res-Fi>Ti-stem-FdO/Lk=Fi:op0.31/w=Fi2.4,Ti1") == (
+        "Res-identity>access-stem-FdO/Lk=identity:op0.31/w=identity 2.4,access 1"
+    )
+    assert notation("Seed-INTJ.a-cond") == "Seed-forecast>response>identity>monitoring.a-cond"
+
+    d = sources.demo_paths()
+    text, _ = sources.load_policies(d["policies_dir"])
+    events = []
+    res = run(
+        text,
+        {
+            "repos_dir": d["repos_dir"],
+            "social_dir": d["social_dir"],
+            "evolve": {"enabled": True, "seed": 1},
+        },
+        events=events,
+    )
+    raw = json.dumps(res, default=str)
+    codes = re.compile(
+        rf"(?<![A-Za-z])({'|'.join([*SPECIES, *LABEL_TO_STACK])})(?![A-Za-z])|MBTI|[Jj]ung"
+    )
+    shown = [to_dimensions(res), *(to_dimensions(e) for e in events)]
+    # policy text is left alone: the demo speaks of guest Wi-Fi
+    assert "Guest Wi-Fi" in json.dumps(shown[0], default=str)
+    for obj in shown:
+        obj = json.loads(json.dumps(obj, default=str))
+        hit = codes.search(json.dumps(obj, ensure_ascii=False).replace("Wi-Fi", "wifi"))
+        assert not hit, hit and hit.string[max(0, hit.start() - 80) : hit.end() + 40]
+    assert "| Security dimension | Share |" in res["artifact_code"]
+    assert json.dumps(res, default=str) == raw  # the library result is not modified
+    # one name per operation in every view, so the lattice still links them
+    refs = {n["ref"] for n in shown[0]["snapshot"]["ax"]}
+    assert all(r["ax"] in refs for r in shown[0]["snapshot"]["toc"])
+    ui = "".join(
+        Path(ROOT, p).read_text(encoding="utf-8")
+        for p in ("js/components/rsi-mode.js", "js/components/rsi-lattice.js")
+    )
+    assert not codes.search(ui), codes.search(ui)
+
+
+chk("web UI and report show security dimensions, not species codes", t27)
+
+
 ok = sum(1 for _, s, _ in results if s == "OK")
 total = len(results)
 for name, status, err in results:

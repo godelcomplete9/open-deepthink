@@ -41,10 +41,18 @@ const RsiLattice = (() => {
         lora: { label: 'lora', hint: 'distil the traces · clamp the adapter when the loop improves' },
         artifact_emit: { label: 'report', hint: 'hardened policy, findings and the NX-1 log' },
     };
-    const SPECIES_COL = {
-        Ni: [139, 92, 246], Ne: [192, 132, 252], Si: [59, 130, 246], Se: [6, 182, 212],
-        Ti: [45, 212, 191], Te: [163, 230, 53], Fi: [251, 191, 36], Fe: [244, 114, 182],
+    // The eight security dimensions: tokens as sent by deepthink/nomosloop/present.py.
+    const DIMENSIONS = {
+        forecast: { label: 'threat forecasting', col: [139, 92, 246] },
+        testing: { label: 'red-team testing', col: [192, 132, 252] },
+        audit: { label: 'audit logging', col: [59, 130, 246] },
+        monitoring: { label: 'monitoring & alerting', col: [6, 182, 212] },
+        access: { label: 'access rules', col: [45, 212, 191] },
+        response: { label: 'incident response', col: [163, 230, 53] },
+        identity: { label: 'identity & least privilege', col: [251, 191, 36] },
+        coordination: { label: 'coordination & rollout', col: [244, 114, 182] },
     };
+    const dimension = d => DIMENSIONS[d] || { label: String(d ?? ''), col: [255, 255, 255] };
     const COL = {
         violet: [139, 92, 246], cyan: [6, 182, 212], green: [52, 211, 153],
         red: [239, 68, 68], amber: [251, 191, 36], white: [255, 255, 255],
@@ -537,7 +545,7 @@ const RsiLattice = (() => {
             const a = hover.ag;
             x = a.px; y = a.py;
             html = `<b>${esc(a.id)} · ${esc(a.state)}</b><code class="rsi-tip__name">${esc(a.name)}</code>`
-                + `<span>${esc(a.hero)} · ${esc(a.rank)}</span>`
+                + `<span>${esc(dimension(a.hero).label)} · ${esc(a.rank)}</span>`
                 + `<span>S ${a.S} · L ${a.L} · x ${a.x}</span>`
                 + (a.ax ? `<span>⟼ ${esc(a.ax)}</span>` : '');
         } else {
@@ -650,7 +658,7 @@ const RsiLattice = (() => {
         isRunning: () => running,
         STAGES: [...TAIL, ...LOOP],
         STAGE_META,
-        SPECIES_COL,
+        dimension,
     };
 })();
 

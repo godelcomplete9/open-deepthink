@@ -1,5 +1,9 @@
 # Release Notes — `0.5.0`
 
+### RSI: security dimensions in the web UI
+* The RSI tab and the report show eight cybersecurity dimensions (threat forecasting, red-team testing, audit logging, monitoring & alerting, access rules, incident response, identity & least privilege, coordination & rollout) instead of the engine's species codes, including in agent names, ensembles, findings, correspondences and events (`deepthink/nomosloop/present.py`)
+* The engine, the library result and the NX-1 file keep the treatise's nomenclature
+
 ### RSI: directory inputs and a demo
 * Policies, repositories and social-engineering profiles are passed as directories of documents in any text format: PDF, Word, Markdown, text, HTML, JSON… (`deepthink/nomosloop/sources.py`)
 * Several policy documents are parsed one by one; their clause ids carry the document's name. The repositories input is the folder that holds a collection of repositories. Profiles may be JSON, or text and PDF written as `Role:` / `Channels:` / `Can:` / `Verification:` lines

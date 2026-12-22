@@ -10,10 +10,7 @@ const RsiMode = (() => {
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const FUNCTION = {
-        Ni: 'threat forecasting', Ne: 'red-team testing', Si: 'audit logging', Se: 'monitoring & alerting',
-        Ti: 'access rules', Te: 'incident response', Fi: 'identity & least privilege', Fe: 'coordination & rollout',
-    };
+    const dimension = d => RsiLattice.dimension(d);
     // Drive presets mirror deepthink/nomosloop/world.py DRIVES.
     const PRESETS = {
         leak: { s_min: 0.62, zeta: 0.3, theta_p: 0.2, q: 0.03 },
@@ -103,7 +100,7 @@ const RsiMode = (() => {
         const y = v => h - pad - (v - lo) / (hi - lo || 1) * (h - 2 * pad);
         let d = `M ${x(0)} ${y(vals[0])}`;
         for (let i = 1; i < vals.length; i++) d += ` H ${x(i)} V ${y(vals[i])}`;
-        const missing = (last.missing || []).map(s => `<span class="rsi-chip-mini" title="${esc(FUNCTION[s])}">${s}</span>`).join('') || '<span class="rsi-empty">none</span>';
+        const missing = (last.missing || []).map(s => `<span class="rsi-chip-mini">${esc(dimension(s).label)}</span>`).join('') || '<span class="rsi-empty">none</span>';
         box.innerHTML = `
             <div><span class="rsi-capacity__value">${Number(last.score).toFixed(3)}</span>
             <span class="rsi-capacity__delta ${delta > 1e-9 ? 'is-up' : 'is-flat'}">${delta > 1e-9 ? '▲ +' + delta.toFixed(3) : '— baseline'}</span></div>
@@ -115,7 +112,7 @@ const RsiMode = (() => {
                 <path d="${d} V ${h} H ${x(0)} Z" fill="url(#rsi-spark-fill)"/>
                 <path d="${d}" fill="none" stroke="#34d399" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
             </svg>
-            <div class="rsi-capacity__meta">missing functions: ${missing}</div>`;
+            <div class="rsi-capacity__meta">uncovered dimensions: ${missing}</div>`;
     }
 
     function renderFunctions(st) {
@@ -124,11 +121,11 @@ const RsiMode = (() => {
         if (!box || !post.length || !post[post.length - 1].functions) return;
         const f = post[post.length - 1].functions;
         const max = Math.max(...Object.values(f), 0.01);
-        box.innerHTML = Object.entries(f).map(([sp, share]) => {
-            const c = (RsiLattice.SPECIES_COL[sp] || [255, 255, 255]).join(',');
-            return `<div class="rsi-fn" title="${esc(sp)}: ${esc(FUNCTION[sp])}">
-                <span class="rsi-fn__sp" style="color:rgb(${c})">${sp}</span>
-                <span class="rsi-fn__name">${esc(FUNCTION[sp])}</span>
+        box.innerHTML = Object.entries(f).map(([dim, share]) => {
+            const { label, col } = dimension(dim);
+            const c = col.join(',');
+            return `<div class="rsi-fn">
+                <span class="rsi-fn__name" style="color:rgb(${c})">${esc(label)}</span>
                 <span class="rsi-fn__bar"><i style="width:${(share / max * 100).toFixed(1)}%;background:rgb(${c})"></i></span>
                 <span class="rsi-fn__val">${(share * 100).toFixed(0)}%</span></div>`;
         }).join('');
@@ -162,7 +159,7 @@ const RsiMode = (() => {
             fbox.innerHTML = ins.length ? ins.map(f => `
                 <div class="rsi-finding">
                     <div class="rsi-finding__head"><span class="rsi-sev" style="--sev:${Math.min(1, f.severity || 0)}">${Number(f.severity || 0).toFixed(2)}</span>
-                    <b>${esc(f.agent)}</b> heal <code>${esc(f.op)}</code> · ${esc(f.cause)} on ${esc(f.species)} · Leak ${f.leak_before} → ${f.leak_after}${f.memory ? ' · <span title="reused from distilled memory">recalled</span>' : ''}</div>
+                    <b>${esc(f.agent)}</b> heal <code>${esc(f.op)}</code> · ${esc(f.cause)} on ${esc(dimension(f.species).label)} · Leak ${f.leak_before} → ${f.leak_after}${f.memory ? ' · <span title="reused from distilled memory">recalled</span>' : ''}</div>
                     ${(f.clashes || []).map(c => `<div class="rsi-clash"><code>${esc(c.a1)}</code> × <code>${esc(c.a2)}</code> <span>f=${Number(c.f).toFixed(2)}</span></div>`).join('')}
                     <p>${esc(f.finding)}</p>
                 </div>`).join('') : '<span class="rsi-empty">No agent leaked enough to need healing.</span>';
@@ -172,17 +169,17 @@ const RsiMode = (() => {
         $('rsi-tab-controls-n').textContent = ctrls.length ? ` ${ctrls.length}` : '';
         if (cbox) {
             cbox.innerHTML = ctrls.length ? ctrls.slice().reverse().map(c => {
-                const col = (RsiLattice.SPECIES_COL[c.function] || [255, 255, 255]).join(',');
+                const col = dimension(c.function).col.join(',');
                 return `<div class="rsi-control"><span class="rsi-control__id">${esc(c.id)}</span>
-                    <span class="rsi-control__fn" style="color:rgb(${col})">${esc(c.function)} · ${esc(FUNCTION[c.function])}</span>
+                    <span class="rsi-control__fn" style="color:rgb(${col})">${esc(dimension(c.function).label)}</span>
                     <p>${esc(c.text)}</p>
                     <span class="rsi-capacity__meta">by ${esc(c.agent)} via <code>${esc(c.op)}</code> on <code>${esc(c.clause)}</code> · posture ${Number(c.posture_before).toFixed(3)} → ${Number(c.posture_after).toFixed(3)}</span></div>`;
             }).join('') : '<span class="rsi-empty">No control improved the measured posture yet.</span>';
         }
         const tbox = $('rsi-toc');
         if (tbox && st.toc) {
-            tbox.innerHTML = `<table class="rsi-table"><thead><tr><th>TC</th><th>Artifact</th><th>Agent</th><th>Species projection</th><th>A</th><th>conf</th><th>mapper</th></tr></thead><tbody>${
-                st.toc.slice(0, 200).map(r => `<tr><td>${r.n}</td><td><code>${esc(r.ax)}</code></td><td>${esc(r.agent)}</td><td>${Object.entries(r.p).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ')}</td><td>${Number(r.A).toFixed(2)}</td><td>${Number(r.conf).toFixed(2)}</td><td>${esc(r.mapper)}</td></tr>`).join('')
+            tbox.innerHTML = `<table class="rsi-table"><thead><tr><th>TC</th><th>Artifact</th><th>Agent</th><th>Security dimensions</th><th>A</th><th>conf</th><th>mapper</th></tr></thead><tbody>${
+                st.toc.slice(0, 200).map(r => `<tr><td>${r.n}</td><td><code>${esc(r.ax)}</code></td><td>${esc(r.agent)}</td><td>${Object.entries(r.p).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${esc(dimension(k).label)} ${v.toFixed(2)}`).join(', ')}</td><td>${Number(r.A).toFixed(2)}</td><td>${Number(r.conf).toFixed(2)}</td><td>${esc(r.mapper)}</td></tr>`).join('')
             }</tbody></table>`;
         }
         const lbox = $('rsi-lora');

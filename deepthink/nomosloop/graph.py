@@ -48,6 +48,7 @@ from . import correspondence as tc
 from . import lora as lora_mod
 from .mechanics import agent_name
 from .mutations import apply_mutation
+from .present import label, notation
 from .routing import call_llm
 from .state import NomosState, new_run_state
 from .world import World, drive_config, viable_operations
@@ -183,7 +184,7 @@ def scale_induction_node(state: NomosState) -> dict[str, Any]:
         "topology_log": [
             f"scale_induction ({source}): {len(lattice.get('levels', []))} levels, {n_rules} clauses; "
             f"posture={pos['score']:.3f} diversity={pos['diversity']:.2f} contradictions={pos['contradictions']} "
-            f"missing={','.join(pos['missing']) or '—'}"
+            f"missing={', '.join(label(s) for s in pos['missing']) or '—'}"
         ],
     }
 
@@ -329,7 +330,7 @@ def heal_node(state: NomosState) -> dict[str, Any]:
         }
         prompt = (
             f"Security objective: {objective or 'protect the institution'}.\n"
-            f"Agent {a.id} = {before_name} leaks ({rec.get('cause')}) on {rec.get('species')}.\n"
+            f"Agent {a.id} = {notation(before_name)} leaks ({rec.get('cause')}) on {label(rec.get('species'))}.\n"
             f"Clashing clauses: {[(f.a1, texts.get(f.a1, '')[:160], f.a2, texts.get(f.a2, '')[:160], round(f.f, 2)) for f in mine]}.\n"
             f"Licensed heal chosen in the lattice: {rec['op']} -> {[e.symbol + ' @ ' + e.ax_ref for e in edits]}.\n"
             "In two sentences, state the security finding and the remediation."
@@ -381,7 +382,7 @@ def heal_node(state: NomosState) -> dict[str, Any]:
                     f"(frustration {f.f:.2f}). Remediation ({rec['op']}): {tc.EDITS.get(rec['op'], '')}."
                 )
             else:
-                note = f"{a.id} stores too little of what reaches it on {rec.get('species')} ({rec.get('cause')}). Remediation ({rec['op']}): {tc.EDITS.get(rec['op'], '')}."
+                note = f"{a.id} stores too little of what reaches it on {label(rec.get('species'))} ({rec.get('cause')}). Remediation ({rec['op']}): {tc.EDITS.get(rec['op'], '')}."
         lk = f"{rec.get('species')}:{rec.get('cause')}{rec['before']:.2f}"
         world.event(
             "leak",
@@ -811,7 +812,7 @@ def security_report(state: NomosState, world: World) -> str:
         f"Run `{state.get('run_id')}` · drive `{world.drive}` · λ_AM {world.lambda_am} · policy {lat.get('version')}",
         "",
         f"- Posture: {first.get('score', 0):.3f} → **{last.get('score', 0):.3f}** "
-        f"(function diversity {last.get('diversity', 0):.2f}, contradictory clause pairs {last.get('contradictions', 0)})",
+        f"(diversity of dimensions {last.get('diversity', 0):.2f}, contradictory clause pairs {last.get('contradictions', 0)})",
         f"- Findings: {len(findings)} · controls kept: {len(controls)} · rolled back: {len(state.get('rollbacks', []) or [])}",
         *(
             [f"- Code and social-engineering facts read against the policy: {facts_n}"]
@@ -820,7 +821,7 @@ def security_report(state: NomosState, world: World) -> str:
         ),
         f"- Agents: {len(world.live())} alive, {world.tombstones} tombstoned · ensembles: {len(world.ensembles)} · rounds per solve: {world.rounds_per_solve():.2f}",
         "",
-        "Posture is bookkeeping over the policy text (diversity of covered security functions over contradictions). It does not certify that the institution is secure.",
+        "Posture is bookkeeping over the policy text (diversity of covered security dimensions over contradictions). It does not certify that the institution is secure.",
         "",
         "## Findings (leak-driven)",
         "",
@@ -871,13 +872,13 @@ def security_report(state: NomosState, world: World) -> str:
         lines += evolution.report_lines(list(state.get("evolution") or []))
     if last.get("functions"):
         lines += [
-            "## Function coverage",
+            "## Coverage by security dimension",
             "",
-            "| Species | Security function | Share |",
-            "|---|---|---|",
+            "| Security dimension | Share |",
+            "|---|---|",
         ]
         for sp, share in last["functions"].items():
-            lines.append(f"| {sp} | {security.FUNCTION[sp]} | {share:.3f} |")
+            lines.append(f"| {security.FUNCTION[sp]} | {share:.3f} |")
         lines.append("")
     return "\n".join(lines)
 
